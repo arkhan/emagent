@@ -4,7 +4,7 @@
 
 ;; Author: Kailash Sethuraman
 ;; Version: 0.1.0
-;; URL: https://example.com/emagent
+;; URL: https://github.com/hsaliak/emagent
 ;; Keywords: tools, processes, outlines
 ;; Package-Requires: ((emacs "29.1") (emagent-acp-client "0.1.0"))
 
