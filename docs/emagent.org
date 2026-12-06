@@ -136,7 +136,10 @@ the echo area says so.
 =C-c C-a= attaches a file to the next prompt.  You can also type
 =@path= in the prompt, relative to the session directory.  Use the file
 picker for paths with spaces.  Automatic attachments skip sensitive
-files and files outside the session roots.  =M-x emagent-attach-region=
+files and files outside the session roots.  Both methods send binary
+files as file links so the agent can open them.  Text files include
+their contents when the agent supports embedded context.
+=M-x emagent-attach-region=
 attaches the selected text from any buffer.
 
 ** Completion

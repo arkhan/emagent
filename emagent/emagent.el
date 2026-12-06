@@ -2363,14 +2363,28 @@ returns them."
       (insert-file-contents file)
       (buffer-string))))
 
+(defun emagent--binary-file-p (file)
+  "Check FILE for a binary coding or binary data in its first 8 KiB."
+  (or (memq (assoc-default file auto-coding-alist #'string-match-p)
+            '(no-conversion no-conversion-multibyte binary))
+      (with-temp-buffer
+        (set-buffer-multibyte nil)
+        (insert-file-contents-literally file nil 0 8192)
+        (goto-char (point-min))
+        (re-search-forward "[\0-\10\16-\37\177]" nil t))))
+
 (defun emagent--attachment-block (connection item)
   "Return the ContentBlock for the attachment ITEM on CONNECTION.
-The chain is: an embedded resource when the agent supports embedded
-context; else a resource link for a file; else, for a region, a
-text block that quotes it."
+Binary files use resource links.  Embed text when CONNECTION supports
+embedded context, otherwise link files and quote regions."
   (let ((file (plist-get item :file)))
     (cond
-     (file (emagent-acp-file-block connection file (emagent--file-text file)))
+     (file
+      (emagent-acp-file-block
+       connection file
+       (when (and (emagent-acp-agent-capability connection :promptCapabilities :embeddedContext)
+                  (not (emagent--binary-file-p file)))
+         (emagent--file-text file))))
      ((emagent-acp-agent-capability connection :promptCapabilities :embeddedContext)
       (emagent-acp-resource-block (plist-get item :uri) (plist-get item :text)))
      (t (emagent-acp-text-block

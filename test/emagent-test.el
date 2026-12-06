@@ -304,6 +304,22 @@
             (should-not (emagent--view-attachments (emagent-test-chat-view chat))))
         (delete-file file)))))
 
+(ert-deftest emagent-binary-attachment-sends-only-link ()
+  "A binary file without a recognizable extension travels as a link."
+  (emagent-test-with-chat chat
+    (let ((file (make-temp-file "emagent-binary" nil nil "GIF89a\0payload")))
+      (unwind-protect
+          (with-current-buffer (emagent--view-buffer (emagent-test-chat-view chat))
+            (emagent-attach-file file)
+            (cl-letf (((symbol-function 'emagent--file-text)
+                       (lambda (_) (ert-fail "Tried to embed a binary file"))))
+              (let ((blocks (emagent-acp-json-get (emagent-test--prompt chat "inspect")
+                                                  :params :prompt)))
+                (should (equal (aref blocks 1)
+                               (emagent-acp-resource-link-block
+                                (concat "file://" file) (file-name-nondirectory file)))))))
+        (delete-file file)))))
+
 (ert-deftest emagent-busy-session-refuses-prompt ()
   "A prompt while a turn runs is a user error, and nothing is sent."
   (emagent-test-with-chat chat

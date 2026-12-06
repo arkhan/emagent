@@ -624,10 +624,10 @@ Call ON-SUCCESS with the session, or ON-ERROR with the error."
 
 (defun emagent-acp-file-block (connection file text)
   "Return the best ContentBlock that CONNECTION accepts for FILE.
-TEXT is the file contents.  An embedded resource is used when the
-agent supports embedded context, otherwise a resource link."
+When TEXT is non-nil and the agent supports embedded context, embed
+it as the file contents.  Otherwise return a resource link."
   (let ((uri (concat "file://" (expand-file-name file))))
-    (if (emagent-acp-agent-capability connection :promptCapabilities :embeddedContext)
+    (if (and text (emagent-acp-agent-capability connection :promptCapabilities :embeddedContext))
         (emagent-acp-resource-block uri text)
       (emagent-acp-resource-link-block uri (file-name-nondirectory file)))))
 
