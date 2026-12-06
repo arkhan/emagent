@@ -1,0 +1,7 @@
+{"expect": {"method": "initialize"}}
+{"stderr": "fake stderr line"}
+{"send": {"method": "hello", "params": {"n": 1}}}
+{"request": {"method": "fs/read_text_file", "params": {"path": "/x"}}, "as": "r"}
+{"expect_reply": "r", "match": {"result": {"echo": "fs/read_text_file"}}}
+{"reply": {"result": {"protocolVersion": 1}}}
+{"exit": 0}

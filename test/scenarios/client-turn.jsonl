@@ -1,0 +1,13 @@
+{"expect": {"method": "initialize", "params": {"protocolVersion": 1}}}
+{"reply": {"result": {"protocolVersion": 1, "agentCapabilities": {"loadSession": false}, "agentInfo": {"name": "fake", "version": "0"}}}}
+{"expect": {"method": "session/new", "params": {"mcpServers": []}}}
+{"reply": {"result": {"sessionId": "$SID", "configOptions": [{"id": "model", "name": "Model", "category": "model", "type": "select", "currentValue": "m1", "options": [{"value": "m1", "name": "M1"}]}]}}}
+{"expect": {"method": "session/prompt", "params": {"sessionId": "$SID"}}}
+{"send": {"method": "session/update", "params": {"sessionId": "$SID", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Let me "}}}}}
+{"send": {"method": "session/update", "params": {"sessionId": "$SID", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "check.\n"}}}}}
+{"send": {"method": "session/update", "params": {"sessionId": "$SID", "update": {"sessionUpdate": "tool_call", "toolCallId": "t1", "title": "ls", "kind": "execute", "status": "pending"}}}}
+{"request": {"method": "session/request_permission", "params": {"sessionId": "$SID", "toolCall": {"toolCallId": "t1"}, "options": [{"optionId": "ok", "name": "Allow", "kind": "allow_once"}, {"optionId": "no", "name": "Reject", "kind": "reject_once"}]}}, "as": "perm"}
+{"expect_reply": "perm", "match": {"result": {"outcome": {"outcome": "selected", "optionId": "ok"}}}}
+{"send": {"method": "session/update", "params": {"sessionId": "$SID", "update": {"sessionUpdate": "tool_call_update", "toolCallId": "t1", "status": "completed", "content": [{"type": "content", "content": {"type": "text", "text": "a.txt"}}]}}}}
+{"send": {"method": "session/update", "params": {"sessionId": "$SID", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Done."}}}}}
+{"reply": {"result": {"stopReason": "end_turn"}}}

@@ -1,0 +1,283 @@
+;;; emagent-acp-traffic.el --- Opt-in, redacted ACP traffic log -*- lexical-binding: t; -*-
+
+;; Copyright (C) 2026 Kailash Sethuraman
+
+;; Author: Kailash Sethuraman
+;; Keywords: tools, processes
+
+;; This file is part of emagent-acp-client.
+
+;; This program is free software; you can redistribute it and/or modify
+;; it under the terms of the GNU General Public License as published by
+;; the Free Software Foundation, either version 3 of the License, or
+;; (at your option) any later version.
+
+;; This program is distributed in the hope that it will be useful,
+;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;; GNU General Public License for more details.
+
+;; You should have received a copy of the GNU General Public License
+;; along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+;;; Commentary:
+
+;; A recorder writes the JSON-RPC traffic of one connection to a JSONL
+;; file.  Each line is an envelope:
+;;
+;;   {"t": 1.234, "dir": "out", "msg": {...}}
+;;
+;; `t' is seconds since the recorder opened, `dir' is "out" (client to
+;; agent) or "in" (agent to client), and `msg' is the message.
+;;
+;; The log is off unless you open a recorder.  Its function is the
+;; `:log-function' of `emagent-acp-connect'.  In the process filter it
+;; only queues the text; a timer splits lines, redacts, and writes.
+;; Redaction keeps only `id', `name' and `type' of `authMethods', and
+;; replaces the values of `env' and `headers' entries.  The home
+;; directory becomes "~", the temporary directory "$TMPDIR" and the
+;; login name "$USER".  Writing stops at `emagent-acp-traffic-max-bytes'.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'subr-x)
+(require 'emagent-acp-json)
+
+(defcustom emagent-acp-traffic-max-bytes (* 10 1024 1024)
+  "Bytes after which a traffic log stops writing."
+  :type 'integer
+  :group 'emagent-acp)
+
+(defcustom emagent-acp-traffic-flush-delay 0.5
+  "Seconds between the arrival of traffic and its write to the log."
+  :type 'number
+  :group 'emagent-acp)
+
+(defconst emagent-acp-traffic-redacted "<redacted>"
+  "The text that replaces a redacted value.")
+
+(defcustom emagent-acp-traffic-secret-keys
+  '(:email :apiKey :api_key :token :accessToken :access_token :refreshToken
+    :refresh_token :idToken :password :secret :authorization :cookie
+    :organization :plan)
+  "JSON keys whose values a traffic log replaces, at any depth.
+Agents may send account data in notifications that are not part of
+ACP; the log keeps the shape of such data but not these values."
+  :type '(repeat symbol)
+  :group 'emagent-acp)
+
+(defcustom emagent-acp-traffic-private-keys
+  '(:account :accounts :authStatus :tier)
+  "JSON keys whose whole value a traffic log replaces, at any depth.
+They hold account data that agents send outside ACP; no ACP type
+uses them."
+  :type '(repeat symbol)
+  :group 'emagent-acp)
+
+(cl-defstruct (emagent-acp-traffic
+               (:constructor emagent-acp-traffic--make)
+               (:copier nil))
+  "One traffic recorder."
+  (file nil) (start 0.0)
+  (pending nil :documentation "Queued (DIRECTION TIME TEXT), newest first.")
+  (partial "" :documentation "Incoming text after the last newline.")
+  (written 0 :documentation "Bytes written so far.")
+  (full nil :documentation "Non-nil when the size limit was reached.")
+  (timer nil))
+
+(defun emagent-acp-traffic-open (file)
+  "Return a recorder that writes to FILE, which is emptied first."
+  (make-directory (file-name-directory (expand-file-name file)) t)
+  (write-region "" nil file nil 'silent)
+  (emagent-acp-traffic--make :file (expand-file-name file) :start (float-time)))
+
+(defun emagent-acp-traffic-function (recorder)
+  "Return the `:log-function' for `emagent-acp-connect' that feeds RECORDER."
+  (lambda (_rpc direction text)
+    (when (memq direction '(in out))
+      (push (list direction (float-time) text) (emagent-acp-traffic-pending recorder))
+      (unless (emagent-acp-traffic-timer recorder)
+        (setf (emagent-acp-traffic-timer recorder)
+              (run-at-time emagent-acp-traffic-flush-delay nil
+                           #'emagent-acp-traffic-flush recorder))))))
+
+;;;; Redaction
+
+(defvar emagent-acp-traffic--paths nil
+  "The (DIRECTORY . NAME) pairs to replace in strings, bound during a flush.")
+
+(defun emagent-acp-traffic--local-paths ()
+  "Return the per-user directories to replace in a log, longest first.
+They are the home directory and the temporary directory, each also
+by its true name, and the login name."
+  (let ((pairs nil))
+    (dolist (pair (list (cons temporary-file-directory "$TMPDIR")
+                        (cons "~" "~")))
+      (let ((dir (directory-file-name (expand-file-name (car pair)))))
+        (dolist (name (list dir (directory-file-name (file-truename dir))))
+          (unless (or (member name '("" "/")) (assoc name pairs))
+            (push (cons name (cdr pair)) pairs)))))
+    (when (> (length (user-login-name)) 2)
+      (push (cons (user-login-name) "$USER") pairs))
+    (sort pairs (lambda (a b) (> (length (car a)) (length (car b)))))))
+
+(defun emagent-acp-traffic--redact-pairs (items)
+  "Return the vector ITEMS of name/value plists with each value redacted."
+  (vconcat (mapcar (lambda (item)
+                     (if (and (consp item) (plist-member item :value))
+                         (plist-put (copy-sequence item) :value emagent-acp-traffic-redacted)
+                       item))
+                   items)))
+
+(defun emagent-acp-traffic--redact-map (object)
+  "Return the JSON object plist OBJECT with every value redacted."
+  (cl-loop for (key _value) on object by #'cddr
+           append (list key emagent-acp-traffic-redacted)))
+
+(defun emagent-acp-traffic-redact (value)
+  "Return a copy of the parsed JSON VALUE that is safe to log."
+  (cond
+   ((stringp value)
+    (dolist (pair emagent-acp-traffic--paths value)
+      (when (string-search (car pair) value)
+        (setq value (string-replace (car pair) (cdr pair) value)))))
+   ((vectorp value) (vconcat (mapcar #'emagent-acp-traffic-redact value)))
+   ((and (consp value) (keywordp (car value)))
+    (cl-loop for (key item) on value by #'cddr
+             append
+             (list key
+                   (pcase key
+                     (:authMethods
+                      (if (vectorp item)
+                          (vconcat (mapcar (lambda (method)
+                                             (if (consp method)
+                                                 (cl-loop for k in '(:id :name :type)
+                                                          when (plist-member method k)
+                                                          append (list k (plist-get method k)))
+                                               method))
+                                           item))
+                        emagent-acp-traffic-redacted))
+                     ((pred (lambda (k) (memq k emagent-acp-traffic-private-keys)))
+                      emagent-acp-traffic-redacted)
+                     ((pred (lambda (k) (memq k emagent-acp-traffic-secret-keys)))
+                      (if (or (stringp item) (numberp item)) emagent-acp-traffic-redacted
+                        (emagent-acp-traffic-redact item)))
+                     ((or :env :headers)
+                      (cond ((vectorp item) (emagent-acp-traffic--redact-pairs item))
+                            ((consp item) (emagent-acp-traffic--redact-map item))
+                            (t item)))
+                     (_ (emagent-acp-traffic-redact item))))))
+   (t value)))
+
+;;;; Writing
+
+(defun emagent-acp-traffic--envelope (recorder direction time line)
+  "Return the log line of LINE with DIRECTION and TIME for RECORDER."
+  (let ((message (condition-case nil
+                     (emagent-acp-traffic-redact (emagent-acp-json-parse line))
+                   ((json-parse-error json-end-of-file)
+                    (list :unparsed (length line))))))
+    (concat (emagent-acp-json-serialize
+             (list :t (/ (round (* 1000 (- time (emagent-acp-traffic-start recorder)))) 1000.0)
+                   :dir (symbol-name direction)
+                   :msg message))
+            "\n")))
+
+(defun emagent-acp-traffic--lines (recorder)
+  "Return the queued traffic of RECORDER as (DIRECTION TIME LINE), oldest first."
+  (let ((lines nil))
+    (dolist (entry (nreverse (emagent-acp-traffic-pending recorder)))
+      (pcase-let ((`(,direction ,time ,text) entry))
+        (if (eq direction 'out)
+            (push (list 'out time text) lines)
+          (let* ((data (concat (emagent-acp-traffic-partial recorder) text))
+                 (parts (split-string data "\n")))
+            (setf (emagent-acp-traffic-partial recorder) (car (last parts)))
+            (dolist (line (butlast parts))
+              (unless (string-empty-p line)
+                (push (list 'in time line) lines)))))))
+    (setf (emagent-acp-traffic-pending recorder) nil)
+    (nreverse lines)))
+
+(defun emagent-acp-traffic-flush (recorder)
+  "Write the queued traffic of RECORDER to its file."
+  (when-let* ((timer (emagent-acp-traffic-timer recorder)))
+    (cancel-timer timer)
+    (setf (emagent-acp-traffic-timer recorder) nil))
+  (let ((lines (emagent-acp-traffic--lines recorder)))
+    (when (and lines (not (emagent-acp-traffic-full recorder)))
+      (let ((emagent-acp-traffic--paths (emagent-acp-traffic--local-paths))
+            (text nil) (bytes (emagent-acp-traffic-written recorder)))
+        (catch 'full
+          (dolist (line lines)
+            (let ((out (apply #'emagent-acp-traffic--envelope recorder line)))
+              (when (> (+ bytes (string-bytes out)) emagent-acp-traffic-max-bytes)
+                (setf (emagent-acp-traffic-full recorder) t)
+                (push (concat (emagent-acp-json-serialize '(:truncated t)) "\n") text)
+                (throw 'full nil))
+              (setq bytes (+ bytes (string-bytes out)))
+              (push out text))))
+        (setf (emagent-acp-traffic-written recorder) bytes)
+        (let ((coding-system-for-write 'utf-8-unix))
+          (write-region (apply #'concat (nreverse text)) nil
+                        (emagent-acp-traffic-file recorder) t 'silent))))))
+
+(defun emagent-acp-traffic-close (recorder)
+  "Write the rest of RECORDER, including an incomplete last line."
+  (emagent-acp-traffic-flush recorder)
+  (let ((partial (emagent-acp-traffic-partial recorder)))
+    (unless (string-empty-p partial)
+      (setf (emagent-acp-traffic-partial recorder) "")
+      (push (list 'in (float-time) (concat partial "\n")) (emagent-acp-traffic-pending recorder))
+      (emagent-acp-traffic-flush recorder))))
+
+;;;; Reading
+
+(defun emagent-acp-traffic-redact-file (file)
+  "Redact the traffic log FILE again, in place, with the current rules.
+Use it when the rules gain a key after a log was recorded.  A line
+that is a raw message, without the log envelope, is redacted whole."
+  (let ((emagent-acp-traffic--paths (emagent-acp-traffic--local-paths))
+        (lines nil))
+    (with-temp-buffer
+      (insert-file-contents file)
+      (goto-char (point-min))
+      (while (not (eobp))
+        (let* ((line (buffer-substring-no-properties (point) (line-end-position)))
+               (object (ignore-errors (emagent-acp-json-parse line))))
+          (push (cond ((not (consp object)) line)
+                      ((plist-member object :msg)
+                       (emagent-acp-json-serialize
+                        (plist-put (copy-sequence object) :msg
+                                   (emagent-acp-traffic-redact (plist-get object :msg)))))
+                      (t (emagent-acp-json-serialize (emagent-acp-traffic-redact object))))
+                lines))
+        (forward-line 1)))
+    (let ((coding-system-for-write 'utf-8-unix))
+      (write-region (mapconcat (lambda (l) (concat l "\n")) (nreverse lines) "")
+                    nil file nil 'silent))))
+
+(defun emagent-acp-traffic-read (file)
+  "Return the messages of the JSONL FILE as (DIRECTION . MESSAGE), in order.
+FILE is a traffic log or a raw probe of messages.  DIRECTION is `in',
+`out', or nil when the file does not say.  Lines that are not JSON
+objects are skipped."
+  (with-temp-buffer
+    (insert-file-contents file)
+    (goto-char (point-min))
+    (let ((messages nil))
+      (while (not (eobp))
+        (let* ((line (buffer-substring-no-properties (point) (line-end-position)))
+               (object (ignore-errors (emagent-acp-json-parse line))))
+          (when (consp object)
+            (if (plist-member object :dir)
+                (when (consp (plist-get object :msg))
+                  (push (cons (intern (plist-get object :dir)) (plist-get object :msg)) messages))
+              (push (cons nil object) messages))))
+        (forward-line 1))
+      (nreverse messages))))
+
+(provide 'emagent-acp-traffic)
+
+;;; emagent-acp-traffic.el ends here

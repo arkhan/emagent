@@ -1,0 +1,6 @@
+{"agent":"codex","test":"cancel","outcome":"pass","date":"2026-12-04","stop":"cancelled","seconds-after-cancel":0.6,"seconds":4.9,"tools":[["sleep 30 && echo late","cancelled"]]}
+{"agent":"codex","test":"load-or-resume","outcome":"pass","date":"2026-12-04","method":"session/load","replayed":true}
+{"agent":"codex","test":"permission","outcome":"skipped","date":"2026-12-04","reason":"The agent did not ask for permission (the file was written)"}
+{"agent":"codex","test":"config","outcome":"pass","date":"2026-12-04","option":"reasoning_effort","type":"select"}
+{"agent":"codex","test":"turn-with-tool","outcome":"pass","date":"2026-12-04","tools":[["echo emagent-live","completed"]],"faults":0}
+{"agent":"codex","test":"two-sessions","outcome":"pass","date":"2026-12-04","faults":0}

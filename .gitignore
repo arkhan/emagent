@@ -1,0 +1,14 @@
+*.elc
+*.eln
+*-autoloads.el
+
+# Emacs lock, auto-save, and backup files
+.#*
+\#*#
+*~
+
+__pycache__/
+.lint/
+docs/*.info
+docs/*.texi
+/docs/emacs.html

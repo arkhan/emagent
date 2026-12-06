@@ -1,0 +1,6 @@
+{"agent":"agy","test":"cancel","outcome":"pass","date":"2026-12-04","stop":"cancelled","seconds-after-cancel":0.5,"seconds":6.8,"tools":[["sleep 30 && echo late","failed"]]}
+{"agent":"agy","test":"load-or-resume","outcome":"pass","date":"2026-12-04","method":"session/load","replayed":true}
+{"agent":"agy","test":"permission","outcome":"pass","date":"2026-12-04","requests":2,"kinds":["allow_once","reject_once"]}
+{"agent":"agy","test":"config","outcome":"pass","date":"2026-12-04","option":"thought_level","type":"select"}
+{"agent":"agy","test":"turn-with-tool","outcome":"pass","date":"2026-12-04","tools":[["echo emagent-live","completed"]],"faults":0}
+{"agent":"agy","test":"two-sessions","outcome":"pass","date":"2026-12-04","faults":0}

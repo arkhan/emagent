@@ -1,0 +1,6 @@
+{"agent":"claude","test":"cancel","outcome":"pass","date":"2026-12-04","stop":"cancelled","seconds-after-cancel":0.6,"seconds":3.9,"tools":[["sleep 30 && echo late","failed"]]}
+{"agent":"claude","test":"load-or-resume","outcome":"pass","date":"2026-12-04","method":"session/load","replayed":true}
+{"agent":"claude","test":"permission","outcome":"pass","date":"2026-12-04","requests":2,"kinds":["allow_once","allow_always","reject_once"]}
+{"agent":"claude","test":"config","outcome":"pass","date":"2026-12-04","option":"effort","type":"select"}
+{"agent":"claude","test":"turn-with-tool","outcome":"pass","date":"2026-12-04","tools":[["echo emagent-live","completed"]],"faults":0}
+{"agent":"claude","test":"two-sessions","outcome":"pass","date":"2026-12-04","faults":0}

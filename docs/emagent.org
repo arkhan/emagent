@@ -1,0 +1,458 @@
+#+TITLE: emagent: chat with ACP agents in Org
+#+AUTHOR: Kailash Sethuraman
+#+LANGUAGE: en
+#+OPTIONS: toc:nil num:t
+#+TEXINFO_FILENAME: emagent.info
+#+TEXINFO_DIR_CATEGORY: Emacs
+#+TEXINFO_DIR_TITLE: emagent: (emagent)
+#+TEXINFO_DIR_DESC: Chat with ACP coding agents in Org buffers
+
+* Introduction
+:PROPERTIES:
+:DESCRIPTION: What emagent is and how it is built.
+:END:
+
+emagent lets you chat with coding agents in Emacs.  It talks to any
+agent that speaks the Agent Client Protocol (ACP) version 1, and it
+shows each conversation in an Org buffer.
+
+Replies stream as Org.  You can fold tool calls, follow plans, answer
+permission requests, and export a conversation.  You can keep chats
+open for several projects or agents.
+
+For a guided first session, see =TUTORIAL.md= in the repository.
+
+* Installation
+:PROPERTIES:
+:DESCRIPTION: Install the two packages.
+:END:
+
+emagent needs Emacs 29.1 or later and access to an ACP agent (see Agents).
+
+To run from a clone, add both directories to your Emacs init file.
+Replace the paths with your checkout:
+
+#+begin_src emacs-lisp
+(add-to-list 'load-path "~/src/emacs-emagent/emagent-acp-client")
+(add-to-list 'load-path "~/src/emacs-emagent/emagent")
+(require 'emagent)
+#+end_src
+
+To use =package-vc-install= instead, install the client library first.
+Use the absolute path of the clone or its Git URL for =:url=.
+
+#+begin_src emacs-lisp
+(package-vc-install
+ '(emagent-acp-client
+   :url "/path/to/emacs-emagent"
+   :lisp-dir "emagent-acp-client"))
+(package-vc-install
+ '(emagent
+   :url "/path/to/emacs-emagent"
+   :lisp-dir "emagent"
+   :doc "docs/emagent.org"))
+#+end_src
+
+The =:doc= entry installs this manual as Info when the Texinfo tools
+are available.  Emacs 30.2 may report compilation errors from the
+other package's directory while installing from this repository.  If
+both installs complete, restart Emacs and try =M-x emagent=.  You can
+also use the =load-path= setup above.
+
+* Agents
+:PROPERTIES:
+:DESCRIPTION: Which agents emagent starts, and how to add one.
+:END:
+
+The user option ~emagent-agents~ lists the agents that emagent can
+start.  Each entry has a name, a command, and optionally environment
+variables.  The default list is:
+
+| Name        | Command                                          |
+|-------------+--------------------------------------------------|
+| Claude      | =npx -y @agentclientprotocol/claude-agent-acp=   |
+| Codex       | =npx -y @agentclientprotocol/codex-acp=          |
+| Antigravity | =agy acp= (agy 1.5.23 or later)                  |
+
+Each agent runs as its own process, started in the session directory.
+Log in with the agent's own tools before the first chat; for example,
+run =agy acp --login= once for Antigravity.  When an agent answers
+that a login is required, emagent offers the login methods that the
+agent advertises.
+
+To add an agent:
+
+#+begin_src emacs-lisp
+(add-to-list 'emagent-agents
+             '("My agent" :command ("my-agent" "--acp")
+               :environment ("MY_AGENT_MODE=strict")))
+#+end_src
+
+Set ~emagent-default-agent~ to a name to skip the question for the
+agent.
+
+* Chat
+:PROPERTIES:
+:DESCRIPTION: Start a chat, send prompts, and read the answer.
+:END:
+
+** Starting a chat
+
+=M-x emagent= shows the chat with an agent about the current project.
+The session directory is the root of the project (=project.el=), or
+the current directory outside a project.  When a chat with that agent
+and directory is open, =M-x emagent= returns to it, as
+=project-shell= returns to its shell.
+
+- With =C-u=, emagent asks for the agent and the directory, and
+  starts a new chat.
+- With =C-u C-u=, emagent also starts a new agent process, even when
+  one for the same agent is running.
+
+A new chat reuses the running process of its agent.  One process can
+serve many sessions, and each session has its own buffer, named
+=*emagent: PROJECT<AGENT>*=.
+
+** Sending prompts
+
+Type after the =❯= prompt at the end of the buffer.  Press =RET= or
+=C-c C-c= to send.  Use =C-j= or =S-RET= to add a line.  Set
+~emagent-send-on-return~ to nil if you prefer =RET= to add a line and
+=C-c C-c= to send.  emagent asks before sending prompts longer than
+~emagent-large-input-lines~ lines (12 by default).
+
+=M-p= and =M-n= in the prompt area replace it with earlier and later
+prompts.  When the prompt area is empty, =C-c C-c= sends the active
+region, or reads a prompt in the minibuffer.  Use =M-r= in the prompt
+area or =C-c C-h= to search prompt history.  Prompts are saved across
+Emacs sessions in ~emagent-history-file~.  ~emagent-history-length~
+sets how many are kept.
+
+While the agent works, the mode line shows its state, the model, the
+context used and the cost when the agent reports them.  =C-c C-k=
+cancels the turn.  When a turn ends in a chat that no window shows,
+the echo area says so.
+
+=C-c C-a= attaches a file to the next prompt.  You can also type
+=@path= in the prompt, relative to the session directory.  Use the file
+picker for paths with spaces.  Automatic attachments skip sensitive
+files and files outside the session roots.  =M-x emagent-attach-region=
+attaches the selected text from any buffer.
+
+** Completion
+
+Type =/= or a partial command at the start of the prompt to complete
+a command advertised by the connected agent.  Type a partial =@path=
+to complete a file name relative to the session directory.  In either
+case, press =C-M-i= (=M-TAB= in stock Emacs), or run
+=M-x completion-at-point= if your setup intercepts the key.  To pick
+and send an agent command from the minibuffer, use =C-u C-c C-c= or
+choose =Agent command…= in the chat menu (=C-c C-g=).
+
+emagent uses Emacs's standard completion interfaces.  In the prompt,
+it supplies candidates through ~completion-at-point-functions~, so
+Corfu can display them if enabled.  Agent, session, command, and
+history pickers use minibuffer completion, so Vertico can display
+their choices.  Your ~completion-styles~ and category settings apply.
+Slash commands use the =emagent-command= category and =@path= uses
+the =file= category.
+
+** Reading the answer
+
+~emagent-mode~ derives from ~org-mode~.  Each turn is an Org heading,
+with your prompt and the agent's answer underneath.  Use =TAB= to
+fold and expand headings, =C-s= to search, and =M-x imenu= to jump to
+a turn or tool call.  The transcript is read-only.  The prompt is
+editable Org text, so you can use lists, source blocks, and undo
+while composing.  Use =C-c C-e= for an editable Org copy if you want
+to annotate the conversation or export it in another format.
+
+As the reply streams:
+
+- Text is shown one line at a time, so Org never sees half a line.
+- Tool calls are folded subsections with a status mark.  Their output
+  is cut to ~emagent-tool-output-lines~ lines, with a =[show all]=
+  button.
+- Thoughts are folded when they end (~emagent-fold-thoughts~).
+- A plan is a list of checkboxes that the agent updates in place.
+
+=C-c C-z= folds every tool call, and =C-c C-o= unfolds them.
+=C-c C-y= copies the latest answer, as Markdown, to
+the kill ring.  =C-c C-n= sends the latest prompt again.  Older turns
+may leave the chat buffer as it reaches ~emagent-transcript-max-size~.
+Use =C-c C-e= to export the whole conversation to Org.
+
+** Configuration of the agent
+
+=C-c C-m= changes an option that the agent advertises, such as the
+model, the mode or the reasoning effort.  =C-c C-s= lets you pick
+another session if the agent supports listing sessions.  =C-c C-i=
+shows the agent, the roots, the permission policy, the usage and the
+last stop reason.  The header line names the agent, the directory and
+the session title.
+
+* Permissions
+:PROPERTIES:
+:DESCRIPTION: Answer the agent's requests for permission.
+:END:
+
+When the agent asks for permission, emagent shows the request in the
+chat buffer with one button for each option.  Which actions trigger
+requests depends on the agent and its settings.  When the
+chat is in the selected window and no minibuffer is active, emagent
+also asks in the minibuffer, with one key for each option; =q= leaves
+the request for later.  =C-c C-r= answers it from the minibuffer at
+any time.  A request does not block Emacs, so other sessions continue
+while it waits.  Set ~emagent-permission-prompt~ to nil to answer only
+in the buffer.
+
+The permission policy of a session decides what happens to a request:
+
+- =ask= :: show the request and wait for you (the default).
+- =allow= :: select the first option that allows the action.
+- =reject= :: select the first option that rejects the action.
+
+~emagent-permission-policy~ sets the policy of new sessions, and =C-c
+C-t= changes it for one session.
+
+emagent also serves files and terminals to the agent.  A file read or
+write outside the session roots (the session directory and any
+additional directories) asks you first.  A write to a file that
+controls execution, such as =.git/= or =.envrc=, asks you first even
+inside the roots.  So does a terminal command that runs outside the
+roots.
+
+* Review
+:PROPERTIES:
+:DESCRIPTION: Review changes and turns, and send feedback.
+:END:
+
+=C-c C-d= shows the Git diff of the session directory in =diff-mode=,
+with =emagent-diff-mode= on.  Write comments between the lines, then
+type =C-c C-c= to send the whole diff, or =C-c C-h= to send only the
+hunk at point.  The diff includes new files, and the real Git index
+stays unchanged.
+
+=emagent-diff-mode= works in any =diff-mode= buffer, for example after
+=vc-diff= or on a patch file: =M-x emagent-diff-mode=, then =C-c C-c=.
+It sends to the chat of the buffer, else to the only chat, else to a
+chat that you choose.
+
+=C-c C-v= shows the latest turn in an Org buffer.  Write feedback into
+it, then send it with =C-c C-c=.
+
+After each turn emagent updates the diff and transcript buffers in
+the background.  =C-c C-w= shows them,
+and =vc-dir=, in side windows: the diff at the bottom, the transcript
+and =vc-dir= on the right.  ~emagent-side-panes-display-alist~ changes
+the side windows, and a rule in ~display-buffer-alist~ for a pane
+buffer takes precedence.  ~emagent-side-pane-diff~,
+~emagent-side-pane-transcript~ and ~emagent-side-pane-vc~ choose the
+panes.
+
+=C-c C-e= exports the whole conversation to a new Org buffer.
+
+* Refine and region chat
+:PROPERTIES:
+:DESCRIPTION: Rewrite text, or ask about it, in a short session.
+:END:
+
+=M-x emagent-refine= rewrites the region, or the whole buffer, as an
+instruction asks.  It runs in its own short session, in which emagent
+rejects every permission request.  The result replaces the text as one
+change, which flashes briefly; =C-/= (undo) reverts it.  If you edit
+the text while the agent works, emagent puts the result in a separate
+buffer and leaves your text alone.  Set ~emagent-refine-preview~ to t
+to see each result as a diff first.  =C-c C-c= applies it and
+=C-c C-k= drops it.  Run =M-x emagent-refine-show= from the source
+buffer to see the refine chat, or enable ~emagent-refine-display-chat~
+to show it as soon as it starts.
+
+The refine instructions are in ~emagent-refine-system-prompt~.  emagent
+sends them as the session system prompt when the agent supports one,
+and at the start of the prompt otherwise.
+
+=M-x emagent-region= opens a short chat about the region with an
+instruction.
+
+* Sessions
+:PROPERTIES:
+:DESCRIPTION: Many agents and many sessions at once.
+:END:
+
+=M-x emagent-list-sessions= opens a status buffer, in the style of
+Magit, with every live session of every agent.  Sessions are grouped
+by project.  A session that waits for a permission answer comes first.
+Each session shows its state, its pending permission requests, a
+summary of its tool calls, and the files that it changed.  =TAB= folds
+a section.  =RET= visits the session or the file at point, =n= and =p=
+move between headings, =g= refreshes, =c= cancels the turn, =k= closes
+the session, and =a= and =r= allow or reject a permission request on
+its line.  The buffer updates by itself, at most every
+=emagent-sessions-refresh-interval= seconds.
+
+* Chat keys in sections
+:PROPERTIES:
+:DESCRIPTION: Keys that depend on the section at point.
+:END:
+
+In a chat buffer, some keys depend on the section at point.
+On an open permission request, =a= allows, =A= allows
+always, =r= rejects, and =R= rejects always (when the agent offers the
+choice).  On a tool call, =RET= visits the file of its location (it
+asks first outside the session roots), =d= shows its diff, and =s= shows
+all of a truncated output.  In the transcript, =n= and =p= move
+between turns and =?= opens the chat menu.  =C-c C-g= opens it from
+anywhere in the chat.  It includes commands for the prompt, session
+settings, permissions, and review.
+
+=emagent-mode-line-mode= shows how many chats are waiting for a
+permission answer (=ask=), running (=run=), or have finished a turn
+out of sight (=new=).  =C-c C-u= jumps to a chat that needs attention.
+
+Killing the last chat buffer of a session closes the session.  Closing
+the last session of an agent process stops the process.
+
+* Keys from any buffer
+:PROPERTIES:
+:DESCRIPTION: The prefix map and the project.el commands.
+:END:
+
+=emagent-command-map= holds the commands that work from any buffer.
+It has no key by default; bind it yourself:
+
+#+begin_src emacs-lisp
+(keymap-global-set "C-c a" emagent-command-map)
+#+end_src
+
+| Key   | Command                    |
+|-------+----------------------------|
+| =a=   | ~emagent~                  |
+| =p=   | ~emagent-project~          |
+| =l=   | ~emagent-list-sessions~    |
+| =r=   | ~emagent-refine~           |
+| =c=   | ~emagent-region~           |
+| =SPC= | ~emagent-attach-region~    |
+| =f=   | ~emagent-attach-file~      |
+| =d=   | ~emagent-diff-review~      |
+| =w=   | ~emagent-show-side-panes~  |
+
+=emagent-project-mode= binds =a= in =project-prefix-map=, so =C-x p a=
+opens the chat of the current project, and it adds "Agent" to the menu
+of =C-x p p=.
+
+* Hooks
+:PROPERTIES:
+:DESCRIPTION: Run your own code at the events of a chat.
+:END:
+
+emagent calls these hooks with the chat buffer current.  If a function
+signals an error, emagent reports it in the echo area and calls the
+next function.  Buffer-local values work, for example
+=(add-hook 'emagent-turn-end-functions #'my-notify nil t)= in one chat.
+Each =VIEW= is the chat's view object; use =(current-buffer)= to get the
+buffer.
+
+| Hook                                   | Arguments     | Runs                                                           |
+|----------------------------------------+---------------+----------------------------------------------------------------|
+| ~emagent-mode-hook~                    | none          | When a chat buffer is created.                                 |
+| ~emagent-session-created-functions~    | =VIEW=        | After a new, loaded or resumed session is attached.            |
+| ~emagent-turn-start-functions~         | =VIEW TEXT=   | Right after a prompt is sent.                                  |
+| ~emagent-permission-request-functions~ | =VIEW PARAMS= | When a request waits for your answer.                          |
+| ~emagent-turn-end-functions~           | =VIEW REASON= | After a turn ends and is shown.  =REASON= is the stop reason.  |
+| ~emagent-session-closed-functions~     | =VIEW=        | When the chat buffer is killed, before its session is closed. |
+
+Details:
+
+- The hooks for creation, permission requests and turn end run from a
+  timer, never inside the code that reads the agent's output, so a slow
+  function cannot freeze Emacs while the agent streams.  The start hook
+  runs at once, so it always runs before the end hook of the same turn.
+- The permission hook only observes: the policy and you still decide.
+  It runs only while the request is open, and not when the policy
+  answers it.  =PARAMS= is the request as the agent sent it.
+- If you kill a chat before the creation hook ran, only the closed hook
+  runs.  Every creation call is followed by a closed call.
+- ~emagent-turn-end-functions~ is =(emagent-review-after-turn)= by
+  default, which updates the diff and transcript buffers.  Add your
+  functions to the list, and keep that one.
+
+An example that tells you when a turn ends in another window:
+
+#+begin_src emacs-lisp
+(add-hook 'emagent-turn-end-functions
+          (lambda (_view reason)
+            (message "Agent done (%s)" reason)))
+#+end_src
+
+* Customization
+:PROPERTIES:
+:DESCRIPTION: The user options.
+:END:
+
+=M-x customize-group RET emagent= shows the options of the chat, and
+=M-x customize-group RET emagent-acp= the options of the client.  The
+options that you most often change are:
+
+| Option                           | Meaning                                                |
+|----------------------------------+--------------------------------------------------------|
+| ~emagent-agents~                 | The agents that emagent can start.                     |
+| ~emagent-default-agent~          | The agent to start without asking.                     |
+| ~emagent-send-on-return~         | Whether =RET= sends the prompt.                        |
+| ~emagent-large-input-lines~      | When a long prompt asks before sending.                |
+| ~emagent-transcript-max-size~    | How much transcript the live chat keeps.               |
+| ~emagent-keep-input-visible~     | Whether a window at the prompt follows new output.     |
+| ~emagent-permission-policy~      | The permission policy of new sessions.                 |
+| ~emagent-tool-output-lines~      | Lines of tool output to show before =[show all]=.      |
+| ~emagent-fold-tool-calls~        | Whether tool calls start folded.                       |
+| ~emagent-side-panes-display-alist~ | Where the side panes go.                             |
+| ~emagent-permission-prompt~      | Whether permission requests also ask in the minibuffer. |
+| ~emagent-turn-end-functions~     | Functions to call after each turn (see Hooks).         |
+| ~emagent-history-file~           | The file that keeps the prompt history.                |
+| ~emagent-refine-preview~         | Whether refine results are shown as a diff first.      |
+| ~emagent-acp-fs-confirm-function~ | How a risky file operation is approved.               |
+| ~emagent-acp-terminal-default-limit~ | Bytes of output that a terminal keeps.             |
+
+Use ~emagent-mode-hook~ to apply normal Emacs buffer settings to
+chats.  For example, wrap long lines at words without changing the
+text:
+
+#+begin_src emacs-lisp
+(add-hook 'emagent-mode-hook #'visual-line-mode)
+#+end_src
+
+* Troubleshooting
+:PROPERTIES:
+:DESCRIPTION: When an agent does not start or behaves oddly.
+:END:
+
+- The agent does not start :: Run its command from
+  ~emagent-agents~ in a shell.  The agent's error output is in the
+  hidden buffer =*emagent-stderr: NAME*=; use =C-x b= and type a space
+  first to find it.
+- The agent asks for a login :: Log in with the agent's own tools, or
+  choose one of the methods that emagent offers.
+- Slash or file completion shows nothing :: Run =M-x completion-at-point=
+  from the prompt.  Put =/= at the very start for agent commands.
+  The connected agent must advertise commands before they appear.
+  For file completion, start the path with =@=.
+- Something looks wrong in a session :: =C-c C-i= shows the session
+  state and the number of protocol errors that the agent made.
+  emagent ignores what it does not understand and continues, so an
+  agent error does not stop the chat.
+
+The known differences between agents are in =docs/CONFORMANCE.md= in
+the repository.
+
+* Limits
+:PROPERTIES:
+:DESCRIPTION: What emagent does not do.
+:END:
+
+- emagent reads no vendor extension (=_meta=).  If an agent sends some
+  data only there, for example command output, emagent does not show
+  it.
+- emagent does not yet show ACP notices, compaction, sub-agents or
+  elicitation.
+- Plan mode is the agent's own mode; choose it with =C-c C-m= when the
+  agent offers it.
