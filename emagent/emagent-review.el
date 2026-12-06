@@ -228,23 +228,24 @@ The buffer is in `diff-mode' with `emagent-diff-mode'."
 
 ;;;; Transcript
 
-(defun emagent-review--messages (session)
+(defun emagent-review--messages (session &optional latest-only)
   "Return the user and agent messages of SESSION as (ROLE . TEXT), oldest first.
+With LATEST-ONLY, start at the last user message, if any.
 Thoughts and tool calls are left out."
-  (delq nil (mapcar (lambda (entry)
-                      (and (emagent-acp-message-p entry)
-                           (memq (emagent-acp-message-role entry) '(user agent))
-                           (cons (emagent-acp-message-role entry)
-                                 (emagent-acp-message-text entry))))
-                    (emagent-acp-session-transcript session))))
-
-(defun emagent-review--latest-turn (messages)
-  "Return MESSAGES from the last user message on."
-  (let ((tail messages) (last nil))
-    (while tail
-      (when (eq (caar tail) 'user) (setq last tail))
-      (setq tail (cdr tail)))
-    (or last messages)))
+  (let* ((entries (emagent-acp-session-transcript session))
+         (start entries))
+    (when latest-only
+      ;; Find the turn before joining the text chunks of its messages.
+      (cl-loop for tail on entries
+               for entry = (car tail)
+               when (and (emagent-acp-message-p entry)
+                         (eq (emagent-acp-message-role entry) 'user))
+               do (setq start tail)))
+    (cl-loop for entry in start
+             when (and (emagent-acp-message-p entry)
+                       (memq (emagent-acp-message-role entry) '(user agent)))
+             collect (cons (emagent-acp-message-role entry)
+                           (emagent-acp-message-text entry)))))
 
 (defun emagent-review--org (messages level)
   "Return MESSAGES as Org with role headings at LEVEL.
@@ -284,11 +285,11 @@ Write feedback into the transcript, then send it with
 (defun emagent-review--transcript-buffer (view)
   "Return the transcript review buffer of VIEW, or nil without messages."
   (when-let* ((session (emagent--view-session view))
-              (messages (emagent-review--messages session)))
+              (messages (emagent-review--messages session t)))
     (emagent-review--buffer (emagent-review--name "transcript" view)
                             #'emagent-transcript-review-mode view
                             (concat emagent-review--transcript-preamble
-                                    (emagent-review--org (emagent-review--latest-turn messages) 1)))))
+                                    (emagent-review--org messages 1)))))
 
 ;;;###autoload
 (defun emagent-transcript-review (&optional view)

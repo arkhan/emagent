@@ -174,11 +174,19 @@ Tool calls and thoughts are left out; Markdown is converted."
     (emagent-test--update chat :sessionUpdate "tool_call" :toolCallId "t" :title "ls" :status "completed")
     (emagent-test--say chat "new **answer**\n")
     (emagent-test--end-turn chat)
-    (let ((buffer (save-window-excursion
-                    (emagent-transcript-review (emagent-test-chat-view chat))
-                    (current-buffer))))
+    (let* ((message-text (symbol-function 'emagent-acp-message-text))
+           (read-messages nil)
+           (buffer (cl-letf (((symbol-function 'emagent-acp-message-text)
+                              (lambda (message)
+                                (let ((text (funcall message-text message)))
+                                  (push text read-messages)
+                                  text))))
+                     (save-window-excursion
+                       (emagent-transcript-review (emagent-test-chat-view chat))
+                       (current-buffer)))))
       (unwind-protect
           (with-current-buffer buffer
+            (should (equal (nreverse read-messages) '("second" "new **answer**\n")))
             (should (derived-mode-p 'emagent-transcript-review-mode))
             (should-not buffer-read-only)
             (should (string-suffix-p "* You\nsecond\n* Assistant\nnew *answer*\n" (buffer-string)))
