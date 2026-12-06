@@ -1,5 +1,7 @@
 ;;; emagent-review-test.el --- Tests for emagent-review and emagent-refine -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; Diff review with a temporary index and `emagent-diff-mode',

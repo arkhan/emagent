@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Probe an ACP agent: initialize, session/new, and optionally one prompt.
 
 Stdlib only. Each step waits for the reply to the step before it.

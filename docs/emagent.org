@@ -1,5 +1,5 @@
 #+TITLE: emagent: chat with ACP agents in Org
-#+AUTHOR: Kailash Sethuraman
+#+AUTHOR: hsaliak
 #+LANGUAGE: en
 #+OPTIONS: toc:nil num:t
 #+TEXINFO_FILENAME: emagent.info

@@ -1,5 +1,7 @@
 ;;; emagent-live.el --- Opt-in conformance tests against real ACP agents -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; Run with `make live AGENT=claude|codex|agy'.  These tests start

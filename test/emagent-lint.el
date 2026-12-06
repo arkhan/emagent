@@ -1,5 +1,7 @@
 ;;; emagent-lint.el --- Lint checks for emagent -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; `emagent-lint-batch' runs checkdoc on the files on the command

@@ -1,5 +1,7 @@
 ;;; emagent-test.el --- Tests for the emagent chat UI -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; Tests for `emagent': rendering of messages, thoughts, tool calls,

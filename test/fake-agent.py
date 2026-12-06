@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """A scripted ACP agent for tests. Stdlib only. No network.
 
 Usage: fake-agent.py SCENARIO.jsonl

@@ -1,5 +1,7 @@
 ;;; emagent-profile-test.el --- Conformance profile lint -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; Enforces docs/CONFORMANCE.md rules 1 to 3: the package code names no

@@ -1,5 +1,7 @@
 ;;; emagent-ui-test.el --- Tests of the chat interaction and the session overview -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; Section-aware keys, turn navigation, imenu, completion metadata, the

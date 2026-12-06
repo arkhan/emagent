@@ -1,5 +1,7 @@
 ;;; emagent-bench.el --- Benchmarks for emagent -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; Run with `make bench'.  Each benchmark reports the wall time, the

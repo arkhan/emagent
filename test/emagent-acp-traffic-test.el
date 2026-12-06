@@ -1,5 +1,7 @@
 ;;; emagent-acp-traffic-test.el --- Tests for the traffic log -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; The traffic log: line splitting across reads, direction envelopes,

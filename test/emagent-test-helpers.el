@@ -1,5 +1,7 @@
 ;;; emagent-test-helpers.el --- Shared helpers for emagent tests -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; A fake transport that records what the client writes, and helpers

@@ -1,5 +1,7 @@
 ;;; emagent-chat-test-helpers.el --- Chat helpers for emagent UI tests -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; A chat buffer on the fake transport, and helpers to drive it.

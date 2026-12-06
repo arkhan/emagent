@@ -1,5 +1,7 @@
 ;;; emagent-fixture-test.el --- Replay recorded live traffic offline -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; Every file in docs/probes/live/ is the redacted traffic of one live

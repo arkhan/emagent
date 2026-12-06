@@ -1,5 +1,7 @@
 ;;; emagent-package-test.el --- Packaging checks -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; Checks of the package layout that `package-vc-install' sees: one

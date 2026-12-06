@@ -1,5 +1,7 @@
 ;;; emagent-acp-providers-test.el --- Tests for the fs and terminal providers -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; Tests for `emagent-acp-fs' and `emagent-acp-terminal': success,

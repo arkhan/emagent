@@ -1,5 +1,7 @@
 ;;; emagent-acp-rpc-test.el --- Tests for emagent-acp-rpc -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; Unit tests for the JSON helpers and the JSON-RPC core, and

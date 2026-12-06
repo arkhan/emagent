@@ -1,5 +1,7 @@
 ;;; emagent-acp-client-test.el --- Tests for emagent-acp-client -*- lexical-binding: t; -*-
 
+;; SPDX-License-Identifier: GPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; Tests for the connection and session API, one for each client MUST
