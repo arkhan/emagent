@@ -474,11 +474,11 @@ FORCE shows an incomplete line at once."
                 (if (stringp op)
                     (push op texts)
                   (when texts
-                    (emagent--render-text view (mapconcat #'identity (nreverse texts) ""))
+                    (emagent--render-chunks view texts)
                     (setq texts nil))
                   (emagent--render-op view op)))
               (when texts
-                (emagent--render-text view (mapconcat #'identity (nreverse texts) "")))
+                (emagent--render-chunks view texts))
               (emagent--patch-dirty view)
               (emagent--flush-partial view force))
             (emagent--protect-transcript view)
@@ -651,6 +651,12 @@ LINE continues an incomplete line when the output is not at a line start."
           line
         (emagent-org--inline line)))))
 
+(defun emagent--render-chunks (view chunks)
+  "Render a nonempty list of CHUNKS, newest first, into VIEW."
+  (emagent--render-text view (if (cdr chunks)
+                                (mapconcat #'identity (nreverse chunks) "")
+                              (car chunks))))
+
 (defun emagent--render-text (view text)
   "Show the complete lines of TEXT, a message continuation, in VIEW.
 The incomplete last line waits in the partial slot."
@@ -659,20 +665,28 @@ The incomplete last line waits in the partial slot."
       ;; view opened mid-stream may.  Start an agent message.
       (progn (emagent--start-message view 'agent)
              (emagent--render-text view text))
-    (let* ((data (concat (emagent--view-partial view) text))
+    (let* ((partial (emagent--view-partial view))
+           (data (if (string-empty-p partial) text (concat partial text)))
            (end (cl-position ?\n data :from-end t)))
       (if (null end)
           (setf (emagent--view-partial view) data)
-        (setf (emagent--view-partial view) (substring data (1+ end)))
-        (goto-char (emagent--view-output view))
-        (let ((lines (split-string (emagent--clean (substring data 0 end)) "\n"))
-              (role (emagent--view-role view))
-              (parts nil))
-          (dolist (line lines)
-            (push (emagent--convert view line) parts)
-            (push "\n" parts)
-            (setf (emagent--view-line-start view) t))
-          (emagent--insert (apply #'concat (nreverse parts)) role))))))
+        (let* ((next (1+ end))
+               (lines (split-string (emagent--clean (substring data 0 end)) "\n"))
+               (tail lines))
+          (setf (emagent--view-partial view)
+                (if (= next (length data)) "" (substring data next)))
+          (goto-char (emagent--view-output view))
+          (while tail
+            (setcar tail (emagent--convert view (car tail)))
+            (setf (emagent--view-line-start view) t)
+            (setq tail (cdr tail)))
+          ;; The final empty entry restores the last newline when joining.
+          (let ((output (mapconcat #'identity (nconc lines (list "")) "\n")))
+            ;; OUTPUT was just allocated.  Tag it without making another
+            ;; copy of the whole batch.
+            (put-text-property 0 (length output) 'emagent-role
+                               (emagent--view-role view) output)
+            (insert output)))))))
 
 (defun emagent--flush-partial (view force)
   "Show the incomplete line of VIEW after `emagent-flush-delay' of silence.

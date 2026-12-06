@@ -39,7 +39,7 @@
 ;;   column 0 that are not Markdown headings) are escaped with a comma,
 ;;   like Org itself does inside blocks.
 ;;   **bold**, `code`, [text](url) inline markup -> *bold*, ~code~,
-;;   [[url][text]].
+;;   [[url][text]].  A target like /path/file:42 becomes file:/path/file::42.
 ;; Inside a source block, lines are escaped the Org way: a line that
 ;; starts with "*" or "#+" gets a leading comma.
 
@@ -60,6 +60,12 @@
   "\\`\\([ \t]*\\)\\(`\\{3,\\}\\|~\\{3,\\}\\)[ \t]*\\([^`[:space:]]*\\)[^`]*\\'"
   "Regexp for a Markdown fence line: indent, fence, language.")
 
+(defconst emagent-org--link-regexp
+  (concat "\\[\\([^]\n]+\\)\\]("
+          "\\(\\(?:\\(/[^/:) \t\n][^:) \t\n]*\\):\\([1-9][0-9]*\\)"
+          "\\|[^) \n]+\\)\\))")
+  "Regexp for a Markdown link: label, target, and optional local path and line.")
+
 (defun emagent-org-escape-block-line (line)
   "Return LINE escaped for the inside of an Org block."
   (if (string-match-p "\\`[ \t]*\\(\\*\\|#\\+\\|,\\*\\|,#\\+\\)" line)
@@ -70,26 +76,58 @@
   "Convert the Markdown inline markup of LINE to Org.
 Code spans are converted first and protected, so their contents
 are not touched by the other rules."
-  (let ((pieces nil) (start 0))
-    ;; Split on code spans: `x` -> ~x~.
-    (while (string-match "`\\([^`\n]+\\)`" line start)
-      (push (emagent-org--inline-text (substring line start (match-beginning 0))) pieces)
-      (let ((code (match-string 1 line)))
-        (push (if (string-search "~" code) (concat "=" code "=") (concat "~" code "~"))
-              pieces))
-      (setq start (match-end 0)))
-    (push (emagent-org--inline-text (substring line start)) pieces)
-    (apply #'concat (nreverse pieces))))
+  (let* ((code-regexp "`\\([^`\n]+\\)`")
+         (match (string-match code-regexp line)))
+    (if (null match)
+        (emagent-org--inline-text line)
+      (let ((pieces nil) (start 0))
+        ;; Split on code spans: `x` -> ~x~.
+        (while match
+          (when (< start match)
+            (push (emagent-org--inline-text (substring line start match)) pieces))
+          (let ((code (match-string 1 line)))
+            (push (if (string-search "~" code)
+                      (concat "=" code "=")
+                    (concat "~" code "~"))
+                  pieces))
+          (setq start (match-end 0)
+                match (string-match code-regexp line start)))
+        (when (< start (length line))
+          (push (emagent-org--inline-text (substring line start)) pieces))
+        (apply #'concat (nreverse pieces))))))
+
+(defun emagent-org--link (match)
+  "Convert the matched Markdown link MATCH to Org."
+  (let ((path (match-string 3 match))
+        (label (match-string 1 match)))
+    (if path
+        (concat "[[file:" path "::" (match-string 4 match) "][" label "]]")
+      (concat "[[" (match-string 2 match) "][" label "]]"))))
+
+(defun emagent-org--replace-inline (regexp replacement text)
+  "Replace matches of REGEXP in TEXT with the template REPLACEMENT.
+REGEXP must match nonempty text."
+  (save-match-data
+    (cond
+     ((not (string-match regexp text)) text)
+     ((string-match-p regexp text (match-end 0))
+      (replace-regexp-in-string regexp replacement text t))
+     ;; Replacing a single match directly saves the temporary match string
+     ;; and the list of output pieces made by the general replacement loop.
+     (t (replace-match replacement t nil text)))))
 
 (defun emagent-org--inline-text (text)
   "Convert bold and links in TEXT, which has no code spans."
   (when (string-search "**" text)
-    (setq text (replace-regexp-in-string
-                "\\*\\*\\([^*\n]+?\\)\\*\\*" "*\\1*" text t)))
-  (when (string-search "](" text)
-    (setq text (replace-regexp-in-string
-                "\\[\\([^]\n]+\\)\\](\\([^) \n]+\\))" "[[\\2][\\1]]" text t)))
-  text)
+    (setq text (emagent-org--replace-inline
+                "\\*\\*\\([^*\n]+?\\)\\*\\*" "*\\1*" text)))
+  (if (not (string-search "](" text))
+      text
+    (if (string-search "](/" text)
+        (replace-regexp-in-string emagent-org--link-regexp
+                                  #'emagent-org--link text t t)
+      (emagent-org--replace-inline emagent-org--link-regexp
+                                   "[[\\2][\\1]]" text))))
 
 (defun emagent-org-convert-line (converter line)
   "Convert one complete Markdown LINE (without newline) with CONVERTER.

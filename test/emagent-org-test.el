@@ -44,7 +44,27 @@
   "Bold, code and links convert; code contents stay literal."
   (should (equal (emagent-org-convert "Use **bold** and `a **b**` and [docs](https://x.y/z).")
                  "Use *bold* and ~a **b**~ and [[https://x.y/z][docs]]."))
-  (should (equal (emagent-org-convert "`a~b`") "=a~b=")))
+  (should (equal (emagent-org-convert "`a~b`") "=a~b="))
+  (should (equal (emagent-org-convert
+                  "**A** and **B**, [one](https://x.y) and [two](https://y.z)")
+                 "*A* and *B*, [[https://x.y][one]] and [[https://y.z][two]]")))
+
+(ert-deftest emagent-org-inline-file-line-links ()
+  "Convert local file locations while preserving other links and code."
+  (should
+   (equal (emagent-org-convert
+           (concat "See [source](/work/src/main.el:42) and [tests](/test.el:8).\n"
+                   "[web](https://example.org/file:42) [network](//host/file:42)\n"
+                   "[remote](/ssh:host:/file:42) [Org](file:/file::42)\n"
+                   "[relative](src/main.el:42) [file](/file) [zero](/file:0)\n"
+                   "`[example](/file:42)` and /file:42\n"
+                   "```\n[example](/file:42)\n```"))
+          (concat "See [[file:/work/src/main.el::42][source]] and [[file:/test.el::8][tests]].\n"
+                  "[[https://example.org/file:42][web]] [[//host/file:42][network]]\n"
+                  "[[/ssh:host:/file:42][remote]] [[file:/file::42][Org]]\n"
+                  "[[src/main.el:42][relative]] [[/file][file]] [[/file:0][zero]]\n"
+                  "~[example](/file:42)~ and /file:42\n"
+                  "#+begin_src\n[example](/file:42)\n#+end_src"))))
 
 (ert-deftest emagent-org-streaming-equals-whole ()
   "Line-by-line conversion equals whole-text conversion."
