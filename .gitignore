@@ -1,6 +1,7 @@
 *.elc
 *.eln
 *-autoloads.el
+.DS_Store
 
 # Emacs lock, auto-save, and backup files
 .#*

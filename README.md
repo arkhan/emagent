@@ -9,6 +9,11 @@ from Emacs.
 Follow the [tutorial](TUTORIAL.md) for a first chat, or use the
 [user manual](docs/emagent.org) to look up commands and settings.
 
+Watch the [narrated video walkthrough](docs/media/beacon-run-narrated.mp4)
+(4 min 53 sec, with on-screen captions). Build a Python game with Claude,
+review and fix it with Codex, and write its guide with Antigravity, all
+from Emacs.
+
 ## Install
 
 You can run emagent directly from GitHub. You need Emacs 29.1 or later
