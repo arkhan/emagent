@@ -37,6 +37,15 @@ cloned elsewhere:
 (require 'emagent)
 ```
 
+You can also add key bindings. These lines are optional:
+
+```elisp
+;; C-c a a opens a chat, C-c a p the project chat, C-c a l the sessions.
+(keymap-global-set "C-c a" emagent-command-map)
+;; C-x p a opens the project chat; C-x p p offers "Agent".
+(emagent-project-mode 1)
+```
+
 Restart Emacs or evaluate the forms, then run `M-x emagent` from a
 project buffer. The [user manual](docs/emagent.org) also shows how to
 install the two packages with `package-vc-install`.
@@ -86,6 +95,7 @@ roots.
 | Command | Action |
 |---|---|
 | `M-x emagent` | Show the chat of the project, or start one. `C-u` asks for the agent and the directory and starts a new chat; `C-u C-u` also starts a new agent process. |
+| `C-x p a` | Show the chat of the current project. It needs `emagent-project-mode`. In `C-x p p`, choose a project and press `a` for its chat. `C-u` starts another chat, for example with a second agent. See the tutorial on [projects](TUTORIAL.md#6-work-across-projects) and [several chats in one project](TUTORIAL.md#7-run-several-chats-in-one-project). |
 | `M-x emagent-list-sessions` | A status buffer of every live session, grouped by project: state, permissions, tool calls, changed files. |
 | `C-c C-g` in a chat, or `?` in the transcript | Open the chat menu. |
 | `M-x emagent-refine` | Rewrite the region, or the buffer. `C-/` (undo) reverts it. |
