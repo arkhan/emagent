@@ -9,10 +9,13 @@ from Emacs.
 Follow the [tutorial](TUTORIAL.md) for a first chat, or use the
 [user manual](docs/emagent.org) to look up commands and settings.
 
-Watch the [narrated video walkthrough](docs/media/beacon-run-narrated.mp4)
-(4 min 53 sec, with on-screen captions). Build a Python game with Claude,
-review and fix it with Codex, and write its guide with Antigravity, all
-from Emacs.
+Watch the narrated video walkthrough (4 min 53 sec, with on-screen
+captions). Build a Python game with Claude, review and fix it with Codex,
+and write its guide with Antigravity, all from Emacs.
+
+https://github.com/user-attachments/assets/98a63cdd-e248-4a5d-b354-9693b80eb51b
+
+[Download the video](docs/media/beacon-run-narrated.mp4).
 
 ## Install
 
