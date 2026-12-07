@@ -779,14 +779,21 @@ Do nothing when the buffer is dead."
            (error (message "emagent: %s: %s" function (error-message-string err))))
          nil)))))
 
+(defcustom emagent-notify-when-hidden t
+  "Non-nil means say in the echo area when a turn ends in a hidden chat.
+The mode line marks the chat as unseen either way."
+  :type 'boolean
+  :group 'emagent)
+
 (defun emagent--run-turn-end (view reason)
   "Run `emagent-turn-end-functions' for VIEW with the stop REASON.
 When no window shows the chat, say in the echo area that it ended."
   (when (buffer-live-p (emagent--view-buffer view))
     (unless (emagent--view-visible-p view)
       (emagent--mark-unseen view)
-      (message "emagent: %s finished (%s)" (buffer-name (emagent--view-buffer view))
-               (or reason "error")))
+      (when emagent-notify-when-hidden
+        (message "emagent: %s finished (%s)" (buffer-name (emagent--view-buffer view))
+                 (or reason "error"))))
     (emagent--update-global-mode-line)
     (emagent--run-view-hook 'emagent-turn-end-functions view reason)))
 

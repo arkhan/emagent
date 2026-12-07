@@ -46,6 +46,10 @@ You can also add key bindings. These lines are optional:
 (emagent-project-mode 1)
 ```
 
+`M-x customize-group RET emagent` lists the options. Keys are not
+options; rebind the keys of a chat buffer with `keymap-set` on
+`emagent-mode-map`.
+
 Restart Emacs or evaluate the forms, then run `M-x emagent` from a
 project buffer. The [user manual](docs/emagent.org) also shows how to
 install the two packages with `package-vc-install`.

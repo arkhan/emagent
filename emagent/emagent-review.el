@@ -45,19 +45,14 @@ buffers in `display-buffer-alist' takes precedence."
   :type '(alist :key-type symbol :value-type sexp)
   :group 'emagent)
 
-(defcustom emagent-side-pane-diff t
-  "Non-nil means the side panes include the Git diff."
-  :type 'boolean
-  :group 'emagent)
-
-(defcustom emagent-side-pane-transcript t
-  "Non-nil means the side panes include the transcript of the latest turn."
-  :type 'boolean
-  :group 'emagent)
-
-(defcustom emagent-side-pane-vc t
-  "Non-nil means the side panes include `vc-dir'."
-  :type 'boolean
+(defcustom emagent-side-panes '(diff transcript vc)
+  "The panes that `emagent-show-side-panes' shows.
+A list of `diff' (the Git diff), `transcript' (the latest turn) and
+`vc' (`vc-dir').  The diff and the transcript also update after each
+turn when they are in the list."
+  :type '(set (const :tag "Git diff" diff)
+              (const :tag "Transcript of the latest turn" transcript)
+              (const :tag "vc-dir" vc))
   :group 'emagent)
 
 (defvar-local emagent-review--view nil
@@ -326,22 +321,29 @@ shown with `display-buffer', in the side window that
                       (cons '(display-buffer-reuse-window display-buffer-in-side-window)
                             (alist-get (car pane) emagent-side-panes-display-alist))))))
 
+(defconst emagent-review--pane-builders
+  '((diff . emagent-review--diff-buffer)
+    (transcript . emagent-review--transcript-buffer)
+    (vc . emagent-review--vc-buffer))
+  "The function that builds the buffer of each pane, by pane name.")
+
 (defun emagent-review--panes (view)
   "Update the pane buffers of VIEW; return them as (PANE . BUFFER)."
-  (delq nil (list (and emagent-side-pane-diff
-                       (when-let* ((b (emagent-review--diff-buffer view))) (cons 'diff b)))
-                  (and emagent-side-pane-transcript
-                       (when-let* ((b (emagent-review--transcript-buffer view))) (cons 'transcript b)))
-                  (and emagent-side-pane-vc
-                       (when-let* ((b (emagent-review--vc-buffer view))) (cons 'vc b))))))
+  (let (panes)
+    (pcase-dolist (`(,pane . ,builder) emagent-review--pane-builders)
+      (when (memq pane emagent-side-panes)
+        (when-let* ((buffer (funcall builder view)))
+          (push (cons pane buffer) panes))))
+    (nreverse panes)))
 
 ;;;###autoload
 (defun emagent-review-after-turn (view _reason)
   "Update the pane buffers of VIEW after a turn, without showing them.
 Panes that are already in a window show the new state.  This is
 the default of `emagent-turn-end-functions'."
-  (when emagent-side-pane-diff (emagent-review--diff-buffer view))
-  (when emagent-side-pane-transcript (emagent-review--transcript-buffer view)))
+  (when (memq 'diff emagent-side-panes) (emagent-review--diff-buffer view))
+  (when (memq 'transcript emagent-side-panes)
+    (emagent-review--transcript-buffer view)))
 
 (provide 'emagent-review)
 

@@ -619,6 +619,16 @@
         (emagent--run-turn-end (emagent-test-chat-view chat) "end_turn"))
       (should (seq-find (lambda (m) (string-match-p "finished (end_turn)" m)) said)))))
 
+(ert-deftest emagent-turn-end-message-can-be-silenced ()
+  "`emagent-notify-when-hidden' nil keeps the echo area quiet."
+  (let ((emagent-turn-end-functions nil) (emagent-notify-when-hidden nil) (said nil))
+    (emagent-test-with-chat chat
+      (cl-letf (((symbol-function 'message)
+                 (lambda (format &rest args) (push (apply #'format format args) said))))
+        (emagent--run-turn-end (emagent-test-chat-view chat) "end_turn"))
+      (should-not said)
+      (should (emagent--view-unseen (emagent-test-chat-view chat))))))
+
 (ert-deftest emagent-project-mode-binds-project-map ()
   "`emagent-project-mode' adds a key and a switch command, and removes them."
   (require 'project)

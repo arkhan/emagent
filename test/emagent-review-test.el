@@ -260,6 +260,19 @@ Tool calls and thoughts are left out; Markdown is converted."
                           (buffer-name buffer))
       (kill-buffer buffer))))
 
+(ert-deftest emagent-side-panes-option-selects-panes ()
+  "Only the panes in `emagent-side-panes' are built."
+  (let ((emagent-side-panes '(transcript)))
+    (emagent-test-with-chat chat
+      (cl-letf (((symbol-function 'emagent-review--diff-buffer)
+                 (lambda (_view) (error "Diff pane built")))
+                ((symbol-function 'emagent-review--vc-buffer)
+                 (lambda (_view) (error "Vc pane built")))
+                ((symbol-function 'emagent-review--transcript-buffer)
+                 (lambda (_view) (current-buffer))))
+        (should (equal (mapcar #'car (emagent-review--panes (emagent-test-chat-view chat)))
+                       '(transcript)))))))
+
 (ert-deftest emagent-side-panes-use-side-windows ()
   "The panes are side windows; the chat stays selected in the main window."
   (emagent-review-test-with-repo repo

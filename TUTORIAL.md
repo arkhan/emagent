@@ -213,6 +213,23 @@ copy of the project, such as a second Git checkout or a Git worktree.
 Emacs treats that copy as a separate project, so each agent gets its
 own chat and its own files.
 
-Back in the chat, `C-c C-g` opens the menu. The
+## 8. Change a key
+
+You can change the keys to suit you. Two examples:
+
+```elisp
+;; Open the command map from anywhere with C-c a (C-c a a opens a chat).
+(keymap-global-set "C-c a" emagent-command-map)
+
+;; Also cancel a running turn with C-c q, besides C-c C-k.
+(with-eval-after-load 'emagent
+  (keymap-set emagent-mode-map "C-c q" #'emagent-cancel))
+```
+
+Keys are not options. Change the keys inside a chat buffer with
+`keymap-set` on `emagent-mode-map`, as in the second example. The
+[user manual](docs/emagent.org) lists every key and option.
+
+In a chat, `C-c C-g` opens the menu. The
 [user manual](docs/emagent.org) covers reviewing diffs, refining selected
 text, managing sessions, and customizing emagent.

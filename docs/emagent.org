@@ -249,9 +249,8 @@ the background.  =C-c C-w= shows them,
 and =vc-dir=, in side windows: the diff at the bottom, the transcript
 and =vc-dir= on the right.  ~emagent-side-panes-display-alist~ changes
 the side windows, and a rule in ~display-buffer-alist~ for a pane
-buffer takes precedence.  ~emagent-side-pane-diff~,
-~emagent-side-pane-transcript~ and ~emagent-side-pane-vc~ choose the
-panes.
+buffer takes precedence.  ~emagent-side-panes~ is the list of panes to
+show: =diff=, =transcript= and =vc=.
 
 =C-c C-e= exports the whole conversation to a new Org buffer.
 
@@ -344,6 +343,16 @@ It has no key by default; bind it yourself:
 opens the chat of the current project, and it adds "Agent" to the menu
 of =C-x p p=.
 
+Keys are not options.  Bind =emagent-command-map= with
+~keymap-global-set~, and rebind the keys of a chat buffer in
+=emagent-mode-map= with ~keymap-set~:
+
+#+begin_src emacs-lisp
+;; Also cancel a running turn with C-c q.
+(with-eval-after-load 'emagent
+  (keymap-set emagent-mode-map "C-c q" #'emagent-cancel))
+#+end_src
+
 * Hooks
 :PROPERTIES:
 :DESCRIPTION: Run your own code at the events of a chat.
@@ -408,8 +417,10 @@ options that you most often change are:
 | ~emagent-permission-policy~      | The permission policy of new sessions.                 |
 | ~emagent-tool-output-lines~      | Lines of tool output to show before =[show all]=.      |
 | ~emagent-fold-tool-calls~        | Whether tool calls start folded.                       |
+| ~emagent-side-panes~             | Which side panes to show and update.                   |
 | ~emagent-side-panes-display-alist~ | Where the side panes go.                             |
 | ~emagent-permission-prompt~      | Whether permission requests also ask in the minibuffer. |
+| ~emagent-notify-when-hidden~     | Whether a finished turn in a hidden chat is announced.  |
 | ~emagent-turn-end-functions~     | Functions to call after each turn (see Hooks).         |
 | ~emagent-history-file~           | The file that keeps the prompt history.                |
 | ~emagent-refine-preview~         | Whether refine results are shown as a diff first.      |
