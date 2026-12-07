@@ -27,10 +27,62 @@ For a guided first session, see =TUTORIAL.org= in the repository.
 :DESCRIPTION: Install the two packages.
 :END:
 
-emagent needs Emacs 29.1 or later and access to an ACP agent (see Agents).
+Install emagent with use-package.  It needs Emacs 30 or later and
+access to an ACP agent (see Agents).  Put this in your init file:
 
-To run from a clone, add both directories to your Emacs init file.
-Replace the paths with your checkout:
+#+begin_src emacs-lisp
+(use-package emagent-acp-client
+  :vc (:url "https://github.com/hsaliak/emagent"
+       :lisp-dir "emagent-acp-client" :rev :newest))
+
+(use-package emagent
+  :vc (:url "https://github.com/hsaliak/emagent"
+       :lisp-dir "emagent" :rev :newest)
+  ;; Optional: C-c a a opens a chat, C-c a p the project chat,
+  ;; C-c a l the sessions; C-x p a opens the project chat.
+  :bind-keymap ("C-c a" . emagent-command-map)
+  ;; :init, not :config: :bind-keymap defers loading until C-c a.
+  :init (emagent-project-mode 1))
+#+end_src
+
+The repository at =https://github.com/hsaliak/emagent= holds two
+packages: ~emagent-acp-client~, the protocol library, and ~emagent~,
+the chat.  The client comes first, because ~emagent~ requires it.  The
+~:vc~ keyword installs each from Git.  ~:rev :newest~ installs the
+latest commit; without it, use-package installs the commit of the last
+version bump.  =M-x package-vc-upgrade= updates a package later.
+
+use-package's ~:vc~ does not take the ~:doc~ key, so this setup does not
+install the manual as Info.  Read it as =docs/emagent.org= in the
+repository, or build it with =make manual= in a clone.
+
+** Emacs 29 only: package-vc-install
+
+Emacs 29.1 also runs emagent, but its use-package has no ~:vc~ keyword.
+Only on Emacs 29, evaluate this once instead.  The packages stay
+installed, so your init file needs only ~(require 'emagent)~ and your
+key bindings.
+
+#+begin_src emacs-lisp
+(package-vc-install
+ '(emagent-acp-client :url "https://github.com/hsaliak/emagent"
+                      :lisp-dir "emagent-acp-client"))
+(package-vc-install
+ '(emagent :url "https://github.com/hsaliak/emagent"
+           :lisp-dir "emagent" :doc "docs/emagent.org"))
+#+end_src
+
+The =:doc= entry installs this manual as Info when the Texinfo tools
+(=makeinfo=) are available.
+
+** From a clone
+
+To work on emagent, clone the repository and add both directories to
+~load-path~:
+
+#+begin_src sh
+git clone https://github.com/hsaliak/emagent.git ~/src/emacs-emagent
+#+end_src
 
 #+begin_src emacs-lisp
 (add-to-list 'load-path "~/src/emacs-emagent/emagent-acp-client")
@@ -38,26 +90,12 @@ Replace the paths with your checkout:
 (require 'emagent)
 #+end_src
 
-To use =package-vc-install= instead, install the client library first.
-Use the absolute path of the clone or its Git URL for =:url=.
+** Compilation messages
 
-#+begin_src emacs-lisp
-(package-vc-install
- '(emagent-acp-client
-   :url "/path/to/emacs-emagent"
-   :lisp-dir "emagent-acp-client"))
-(package-vc-install
- '(emagent
-   :url "/path/to/emacs-emagent"
-   :lisp-dir "emagent"
-   :doc "docs/emagent.org"))
-#+end_src
-
-The =:doc= entry installs this manual as Info when the Texinfo tools
-are available.  Emacs 30.2 may report compilation errors from the
-other package's directory while installing from this repository.  If
-both installs complete, restart Emacs and try =M-x emagent=.  You can
-also use the =load-path= setup above.
+package-vc compiles the whole checkout, so installing one package can
+print errors from the other package's directory, such as "Cannot open
+load file".  They do no harm: when both installs report "installed",
+restart Emacs and run =M-x emagent=.
 
 * Agents
 :PROPERTIES:

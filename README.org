@@ -19,17 +19,54 @@ https://github.com/user-attachments/assets/98a63cdd-e248-4a5d-b354-9693b80eb51b
 
 * Install
 
-You can run emagent directly from GitHub. You need Emacs 29.1 or later
-and an [[*Agents][ACP agent]]. Copy the HTTPS clone URL from the
-repository's *Code* menu and use it in place of ~REPOSITORY_URL~:
+Install emagent with use-package. You need Emacs 30 or later and an
+[[*Agents][ACP agent]]. Put this in your init file:
 
-#+begin_src sh
-mkdir -p ~/src
-git clone REPOSITORY_URL ~/src/emacs-emagent
+#+begin_src emacs-lisp
+(use-package emagent-acp-client
+  :vc (:url "https://github.com/hsaliak/emagent"
+       :lisp-dir "emagent-acp-client" :rev :newest))
+
+(use-package emagent
+  :vc (:url "https://github.com/hsaliak/emagent"
+       :lisp-dir "emagent" :rev :newest)
+  ;; Optional: C-c a a opens a chat, C-c a p the project chat,
+  ;; C-c a l the sessions; C-x p a opens the project chat.
+  :bind-keymap ("C-c a" . emagent-command-map)
+  ;; :init, not :config: :bind-keymap defers loading until C-c a.
+  :init (emagent-project-mode 1))
 #+end_src
 
-Add these lines to your Emacs init file. Adjust the paths if you
-cloned elsewhere:
+The repository holds two packages, so there are two forms: the
+protocol library ~emagent-acp-client~ first, then ~emagent~.
+~:rev :newest~ installs the latest commit. Update later with
+~M-x package-vc-upgrade~.
+
+** Emacs 29 only: package-vc-install
+
+Emacs 29's use-package has no ~:vc~ keyword. Only on Emacs 29,
+evaluate this once instead:
+
+#+begin_src emacs-lisp
+(package-vc-install
+ '(emagent-acp-client :url "https://github.com/hsaliak/emagent"
+                      :lisp-dir "emagent-acp-client"))
+(package-vc-install
+ '(emagent :url "https://github.com/hsaliak/emagent"
+           :lisp-dir "emagent" :doc "docs/emagent.org"))
+#+end_src
+
+Then add ~(require 'emagent)~ and the optional key bindings below to
+your init file. On Emacs 30 or later, use the use-package setup above.
+
+** From a clone
+
+For development, clone the repository and add both directories to
+~load-path~:
+
+#+begin_src sh
+git clone https://github.com/hsaliak/emagent.git ~/src/emacs-emagent
+#+end_src
 
 #+begin_src emacs-lisp
 (add-to-list 'load-path "~/src/emacs-emagent/emagent-acp-client")
@@ -37,7 +74,7 @@ cloned elsewhere:
 (require 'emagent)
 #+end_src
 
-You can also add key bindings. These lines are optional:
+The optional key bindings, for the last two setups:
 
 #+begin_src emacs-lisp
 ;; C-c a a opens a chat, C-c a p the project chat, C-c a l the sessions.
@@ -51,8 +88,7 @@ options; rebind the keys of a chat buffer with ~keymap-set~ on
 ~emagent-mode-map~.
 
 Restart Emacs or evaluate the forms, then run ~M-x emagent~ from a
-project buffer. The [[file:docs/emagent.org][user manual]] also shows how to
-install the two packages with ~package-vc-install~.
+project buffer.
 
 * Agents
 
