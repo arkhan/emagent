@@ -58,25 +58,27 @@
   "Convert the Markdown inline markup of LINE to Org.
 Code spans are converted first and protected, so their contents
 are not touched by the other rules."
-  (let* ((code-regexp "`\\([^`\n]+\\)`")
-         (match (string-match code-regexp line)))
-    (if (null match)
-        (emagent-org--inline-text line)
-      (let ((pieces nil) (start 0))
-        ;; Split on code spans: `x` -> ~x~.
-        (while match
-          (when (< start match)
-            (push (emagent-org--inline-text (substring line start match)) pieces))
-          (let ((code (match-string 1 line)))
-            (push (if (string-search "~" code)
-                      (concat "=" code "=")
-                    (concat "~" code "~"))
-                  pieces))
-          (setq start (match-end 0)
-                match (string-match code-regexp line start)))
-        (when (< start (length line))
-          (push (emagent-org--inline-text (substring line start)) pieces))
-        (apply #'concat (nreverse pieces))))))
+  (if (not (string-search "`" line))
+      (emagent-org--inline-text line)
+    (let* ((code-regexp "`\\([^`\n]+\\)`")
+           (match (string-match code-regexp line)))
+      (if (null match)
+          (emagent-org--inline-text line)
+        (let ((pieces nil) (start 0))
+          ;; Split on code spans: `x` -> ~x~.
+          (while match
+            (when (< start match)
+              (push (emagent-org--inline-text (substring line start match)) pieces))
+            (let ((code (match-string 1 line)))
+              (push (if (string-search "~" code)
+                        (concat "=" code "=")
+                      (concat "~" code "~"))
+                    pieces))
+            (setq start (match-end 0)
+                  match (string-match code-regexp line start)))
+          (when (< start (length line))
+            (push (emagent-org--inline-text (substring line start)) pieces))
+          (apply #'concat (nreverse pieces)))))))
 
 (defun emagent-org--link (match)
   "Convert the matched Markdown link MATCH to Org."
@@ -123,6 +125,10 @@ Return the Org text for LINE, without a newline."
                (string-empty-p (match-string 3 line)))
           (emagent-org-converter-close converter)
         (emagent-org-escape-block-line line)))
+     ;; Fast path: plain prose cannot be a fence, heading, or Org structure.
+     ((or (string-empty-p line)
+          (not (memq (aref line 0) '(?` ?~ ?# ?* ?: ?\s ?\t))))
+      (if (string-empty-p line) line (emagent-org--inline line)))
      ;; A fence opens a source block.
      ((string-match emagent-org--fence-regexp line)
       (let ((indent (length (match-string 1 line)))

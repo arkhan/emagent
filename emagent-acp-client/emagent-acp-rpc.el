@@ -148,6 +148,7 @@ filter, so it does the minimum of work."
       ;; text.  Try again shortly.  A zero delay would spin.
       (emagent-acp-rpc--arm rpc 0.05)
     (let ((deadline (+ (float-time) emagent-acp-drain-budget))
+          (count 0)
           (more t))
       (unwind-protect
           (while (and more (emagent-acp-rpc-queue-head rpc))
@@ -157,7 +158,8 @@ filter, so it does the minimum of work."
               (unless (emagent-acp-rpc-queue-head rpc)
                 (setf (emagent-acp-rpc-queue-tail rpc) nil))
               (emagent-acp-rpc--route rpc message)
-              (setq more (< (float-time) deadline))))
+              (when (zerop (logand (setq count (1+ count)) 15))
+                (setq more (< (float-time) deadline)))))
         ;; Also after a non-local exit, so that no message is stuck.
         (when (emagent-acp-rpc-queue-head rpc)
           (emagent-acp-rpc--arm rpc))))))
