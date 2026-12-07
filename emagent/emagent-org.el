@@ -50,7 +50,9 @@
 
 (defun emagent-org-escape-block-line (line)
   "Return LINE escaped for the inside of an Org block."
-  (if (string-match-p "\\`[ \t]*\\(\\*\\|#\\+\\|,\\*\\|,#\\+\\)" line)
+  (if (and (not (string-empty-p line))
+           (memq (aref line 0) '(?* ?# ?, ?\s ?\t))
+           (string-match-p "\\`[ \t]*\\(\\*\\|#\\+\\|,\\*\\|,#\\+\\)" line))
       (concat "," line)
     line))
 
@@ -58,24 +60,25 @@
   "Convert the Markdown inline markup of LINE to Org.
 Code spans are converted first and protected, so their contents
 are not touched by the other rules."
-  (if (not (string-search "`" line))
-      (emagent-org--inline-text line)
-    (let* ((code-regexp "`\\([^`\n]+\\)`")
-           (match (string-match code-regexp line)))
-      (if (null match)
-          (emagent-org--inline-text line)
-        (let ((pieces nil) (start 0))
-          ;; Split on code spans: `x` -> ~x~.
-          (while match
-            (when (< start match)
-              (push (emagent-org--inline-text (substring line start match)) pieces))
-            (let ((code (match-string 1 line)))
+  (let ((open (string-search "`" line)))
+    (if (null open)
+        (emagent-org--inline-text line)
+      (let ((pieces nil) (start 0) close)
+        ;; Split on nonempty code spans: `x` -> ~x~.
+        (while (and open (setq close (string-search "`" line (1+ open))))
+          (if (= close (1+ open))
+              (setq open close)
+            (when (< start open)
+              (push (emagent-org--inline-text (substring line start open)) pieces))
+            (let ((code (substring line (1+ open) close)))
               (push (if (string-search "~" code)
                         (concat "=" code "=")
                       (concat "~" code "~"))
                     pieces))
-            (setq start (match-end 0)
-                  match (string-match code-regexp line start)))
+            (setq start (1+ close)
+                  open (string-search "`" line start))))
+        (if (null pieces)
+            (emagent-org--inline-text line)
           (when (< start (length line))
             (push (emagent-org--inline-text (substring line start)) pieces))
           (apply #'concat (nreverse pieces)))))))
