@@ -10,7 +10,7 @@
 ;;
 ;; The repository holds two packages, so each file is linted against
 ;; the main file of its own package.  The package `emagent-acp-client'
-;; uses the symbol prefix `emagent-acp-' (docs/technical_architecture.md), which
+;; uses the symbol prefix `emagent-acp-' (docs/technical_architecture.org), which
 ;; package-lint accepts through a prefix mapping.
 
 ;;; Code:

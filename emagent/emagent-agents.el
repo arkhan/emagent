@@ -5,7 +5,7 @@
 ;;; Commentary:
 
 ;; The list of ACP agents that `emagent' can start.  This is the only
-;; package file that may name an agent (docs/CONFORMANCE.md rule 2).
+;; package file that may name an agent (docs/CONFORMANCE.org rule 2).
 ;; An entry holds only how to start the agent: no behavior depends on
 ;; which agent it is.
 

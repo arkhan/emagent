@@ -20,7 +20,7 @@ Replies stream as Org.  You can fold tool calls, follow plans, answer
 permission requests, and export a conversation.  You can keep chats
 open for several projects or agents.
 
-For a guided first session, see =TUTORIAL.md= in the repository.
+For a guided first session, see =TUTORIAL.org= in the repository.
 
 * Installation
 :PROPERTIES:
@@ -455,7 +455,7 @@ text:
   emagent ignores what it does not understand and continues, so an
   agent error does not stop the chat.
 
-The known differences between agents are in =docs/CONFORMANCE.md= in
+The known differences between agents are in =docs/CONFORMANCE.org= in
 the repository.
 
 * Limits

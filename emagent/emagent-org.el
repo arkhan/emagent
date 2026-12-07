@@ -11,7 +11,7 @@
 ;; A converter is a small state: whether we are inside a code fence,
 ;; the fence marker, and the heading depth of the turn.  Feed it lines
 ;; with `emagent-org-convert-line'; it returns the Org text for the
-;; line.  The state is independent of the agent (docs/CONFORMANCE.md).
+;; line.  The state is independent of the agent (docs/CONFORMANCE.org).
 ;;
 ;; Converted:
 ;;   ```lang ... ```       -> #+begin_src lang ... #+end_src

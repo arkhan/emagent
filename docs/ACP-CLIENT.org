@@ -1,0 +1,203 @@
+#+title: ACP v1 reference for the client side
+
+This is a condensed reference from ~docs/acp/v1/*.md~. If this file
+disagrees with the spec, the spec wins. It covers what an Emacs *client*
+sends, receives, and must do.
+
+* 1. Wire format
+
+- JSON-RPC 2.0 over the agent subprocess's stdin and stdout. Each message is
+  one line of UTF-8 JSON, ended by ~\n~, with no embedded newline.
+- The agent can write logs to stderr. The client can show them or ignore
+  them. The client MUST write only valid ACP messages to stdin.
+- Object keys use camelCase. Discriminator values use snake_case
+  (~"sessionUpdate": "agent_message_chunk"~).
+- All file paths are absolute. Line numbers start at 1.
+- Extensions: ~_meta~ fields, ~_~-prefixed method names, and custom
+  capabilities in ~_meta~. The client MUST ignore unknown ~_meta~ keys and
+  unknown enum values. *emagent never reads ~_meta~, never sends it, and
+  answers ~_~-prefixed requests with ~-32601~* (see CONFORMANCE.org).
+
+* 2. Lifecycle
+
+#+begin_example
+client                              agent
+  | initialize ---------------------> |
+  | <------------- result (version, agentCapabilities, authMethods)
+  | [authenticate] -----------------> |   only if needed (-32000 auth_required)
+  | session/new | load | resume ----> |
+  | <--- session/update (replay on load only)
+  | <------------- result (sessionId, configOptions, modes)
+  | session/prompt -----------------> |
+  | <--- session/update * (chunks, tool calls, plan, usage, ...)
+  | <--- session/request_permission (request; client replies)
+  | <--- fs/* , terminal/* (requests; only if advertised)
+  | session/cancel (notification) --> |   optional
+  | <------------- prompt result {stopReason}
+#+end_example
+
+* 3. initialize
+
+Client request:
+
+#+begin_src json
+{"jsonrpc":"2.0","id":0,"method":"initialize","params":{
+  "protocolVersion":1,
+  "clientCapabilities":{
+    "fs":{"readTextFile":true,"writeTextFile":true},
+    "terminal":true,
+    "session":{"configOptions":{"boolean":{}}},
+    "plan":{}
+  },
+  "clientInfo":{"name":"emagent-acp-client","title":"Emacs emagent","version":"0.1.0"}}}
+#+end_src
+
+- Advertise a capability only when we implement it. An omitted capability
+  means "unsupported".
+- The agent replies with the version it chose. If we do not support that
+  version, close the connection and tell the user.
+- Agent capabilities to read:
+  - ~loadSession~
+  - ~promptCapabilities.{image,audio,embeddedContext}~
+  - ~mcpCapabilities.{http,sse}~
+  - ~sessionCapabilities.{list,resume,close,delete,fork,additionalDirectories,systemPrompt}~
+  - ~auth.logout~
+  - ~authMethods[]~
+  - ~agentInfo.{name,title,version}~
+- Every agent MUST support the prompt blocks ~text~ and ~resource_link~, and
+  the methods ~session/new~, ~session/prompt~, ~session/cancel~, and
+  ~session/update~.
+
+* 4. Sessions
+
+| Method | Gate | Notes |
+|---+---+---|
+| ~session/new {cwd, mcpServers, [additionalDirectories], [systemPrompt]}~ | baseline | Returns ~sessionId~, and optionally ~configOptions~ and ~modes~. |
+| ~session/load {sessionId, cwd, mcpServers}~ | ~loadSession~ | The agent replays history as ~session/update~ (~user_message_chunk~, ~agent_message_chunk~, tool calls, ...) *before* it replies. |
+| ~session/resume {sessionId, cwd, mcpServers}~ | ~sessionCapabilities.resume~ | No replay. |
+| ~session/list {cwd?, cursor?}~ | ~sessionCapabilities.list~ | Returns ~sessions[]~ (~sessionId~, ~cwd~, ~title~, ~updatedAt~, ...) and ~nextCursor~. |
+| ~session/close {sessionId}~ | ~sessionCapabilities.close~ | Idempotent. Treat ~-32002~ as success. |
+| ~session/delete {sessionId}~ | ~sessionCapabilities.delete~ | |
+| ~session/set_config_option {sessionId, configId, value}~ | the agent sent ~configOptions~ | The reply has the *complete* ~configOptions~ list. |
+| ~session/set_mode {sessionId, modeId}~ | the agent sent ~modes~ (legacy) | Use only if there are no ~configOptions~. |
+
+- ~systemPrompt: {mode: "append"|"override", content:[{type:"text",...}]}~
+  needs ~sessionCapabilities.systemPrompt~. ~override~ also needs ~.mode.override~.
+  We use it for refine (a replacement system prompt). The choice of mode
+  comes only from the advertised capabilities.
+- ~mcpServers~ is required. Send ~[]~ (as a vector) when there are none.
+
+* 5. Prompt turn
+
+~session/prompt {sessionId, prompt: ContentBlock[]}~. The reply is
+~{stopReason, [usage]}~.
+
+The content blocks we send:
+
+- ~text~ (always allowed).
+- ~resource_link {uri, name, mimeType?, size?}~ (always allowed). An agent may
+  refuse it, so we need a fallback to inline text.
+- ~resource {resource:{uri, text, mimeType?}}~ (needs ~embeddedContext~).
+  This is the preferred way to send @-mentions and regions.
+- ~image {data, mimeType}~ (needs ~image~).
+
+Stop reasons: ~end_turn~, ~max_tokens~, ~max_turn_requests~, ~refusal~, and
+~cancelled~.
+
+Turn usage (~PromptResponse.usage~): ~inputTokens~, ~outputTokens~,
+~totalTokens~, ~cachedReadTokens~, and ~cachedWriteTokens~.
+
+* 6. session/update variants (the client renders these)
+
+| ~sessionUpdate~ | Payload | Our rendering |
+|---+---+---|
+| ~user_message_chunk~ | ~content~, ~messageId?~ | The "You" heading. Mostly from replay. |
+| ~agent_message_chunk~ | ~content~, ~messageId?~ | Append to the "Assistant" text. A new ~messageId~ starts a new message. |
+| ~agent_thought_chunk~ | ~content~ | A folded "Thinking" subtree. |
+| ~tool_call~ | ~toolCallId~, ~title~, ~name?~, ~kind?~, ~status?~, ~content?~, ~locations?~, ~rawInput?~, ~rawOutput?~ | A folded ~**~ subheading, keyed by id. |
+| ~tool_call_update~ | ~toolCallId~ and the changed fields only | Patch in place. ~content~ replaces the whole array. A null or missing ~rawInput~/~rawOutput~ keeps the old value. |
+| ~plan~ | ~entries[{content, priority, status}]~ | An Org checklist that is replaced each time. |
+| ~available_commands_update~ | ~availableCommands[{name, description, input?{hint}}]~ | Completion for "/" commands. |
+| ~current_mode_update~ | ~currentModeId~ | The mode line. |
+| ~config_option_update~ | the complete ~configOptions~ | Replace the cache and update the mode line. |
+| ~session_info_update~ | ~title?~, ~updatedAt?~ | The buffer name and header. |
+| ~usage_update~ | ~used~, ~size~, ~cost?{amount,currency}~ | Context % in the mode line. |
+| ~notice~, ~compaction_*~, ~plan_update~, ~plan_removed~, ~subagent_update~, ~session_message*~ | capability-gated | Not advertised in the MVP. Ignore them safely if they arrive. |
+
+Tool call content items:
+
+- ~{type:"content", content: ContentBlock}~
+- ~{type:"diff", path, oldText?, newText}~: render with ~diff-mode~ and
+  offer "open file".
+- ~{type:"terminal", terminalId}~: live output from our terminal.
+
+Tool kinds: ~read~, ~edit~, ~delete~, ~move~, ~search~, ~execute~, ~think~,
+~fetch~, ~switch_mode~, and ~other~.
+
+Statuses: ~pending~, ~in_progress~, ~completed~, and ~failed~. The client
+can also set its own local state, "cancelled".
+
+* 7. Requests that the agent sends to the client
+
+| Method | Gate | Reply |
+|---+---+---|
+| ~session/request_permission {sessionId, toolCall: ToolCallUpdate, options[{optionId,name,kind}]}~ | baseline | ~{outcome:{outcome:"selected", optionId}}~ or ~{outcome:{outcome:"cancelled"}}~. |
+| ~fs/read_text_file {sessionId, path, line?, limit?}~ | ~fs.readTextFile~ | ~{content}~. Read from the visiting buffer if it exists, so that unsaved changes count. Send ~-32002~ if the file does not exist. |
+| ~fs/write_text_file {sessionId, path, content}~ | ~fs.writeTextFile~ | ~{}~. Create the file if needed. Write through the buffer to keep undo. |
+| ~terminal/create {sessionId, command, args?, env?, cwd?, outputByteLimit?}~ | ~terminal~ | ~{terminalId}~ at once. |
+| ~terminal/output {sessionId, terminalId}~ | ~terminal~ | ~{output, truncated, exitStatus?{exitCode,signal}}~. |
+| ~terminal/wait_for_exit~ | ~terminal~ | ~{exitCode, signal}~ when the command exits. This is a deferred reply. |
+| ~terminal/kill~ | ~terminal~ | ~{}~. The terminal stays valid. |
+| ~terminal/release~ | ~terminal~ | ~{}~. Kill the command, but keep showing its output. |
+| an unknown method | | ~-32601~. |
+
+Permission option kinds: ~allow_once~, ~allow_always~, ~reject_once~, and
+~reject_always~. The agent owns the remembered decisions. The client MAY
+approve automatically from user settings ("skip confirmations"), but it
+SHOULD NOT decide from ~title~ or ~name~ alone.
+
+* 8. Errors
+
+| Code | Meaning |
+|---+---|
+| -32700 | Parse error |
+| -32600 | Invalid request (also a request before ~initialize~) |
+| -32601 | Method not found |
+| -32602 | Invalid params |
+| -32603 | Internal error |
+| -32800 | Request cancelled (~$/cancel_request~) |
+| -32000 | Authentication required |
+| -32002 | Resource not found (session, file, terminal) |
+
+Treat an unknown code as a generic failure.
+
+* 9. Client MUST and SHOULD checklist (one test each)
+
+1. Send ~initialize~ before any other request. Send the latest version that
+   we support (1).
+2. If the agent replies with a version that we do not support, close the
+   connection and tell the user.
+3. Treat an omitted agent capability as unsupported. Never call a gated
+   method that the agent did not advertise (load, resume, list, close,
+   delete, set_mode, systemPrompt, additionalDirectories).
+4. Never send a prompt block type that the agent did not advertise (image,
+   audio, resource).
+5. Write only ACP JSON lines to stdin, with no embedded newline.
+6. Answer every incoming request exactly once (result or error). Send
+   ~-32601~ for an unknown method.
+7. Answer a pending ~session/request_permission~ with ~cancelled~ when the
+   turn is cancelled.
+8. Mark non-finished tool calls as cancelled when we send ~session/cancel~.
+   Still accept updates that arrive after it.
+9. Do not treat a ~cancelled~ stop reason as an error.
+10. Send ~set_config_option~ values from the advertised options only. A
+    boolean option takes a boolean.
+11. Ignore a config option of a type that we do not know.
+12. ~fs/*~: check paths against the session roots. Ask before writing
+    sensitive files (VC hooks, editor or agent config).
+13. ~terminal/*~: require ~cwd~ inside the roots. Neutralize control
+    sequences in the output that we display.
+14. Treat agent content as untrusted. Do not evaluate it. Do not open links
+    or locations outside the roots without user action.
+15. Close stdin and stop the agent process at shutdown (SIGTERM to the group,
+    wait, then kill).

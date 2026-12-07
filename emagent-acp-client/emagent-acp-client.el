@@ -32,7 +32,7 @@
 ;;   :request     (CONNECTION METHOD PARAMS REPLY), for fs/* and
 ;;                terminal/* providers
 ;;
-;; The client follows docs/CONFORMANCE.md: it reads only the fields of
+;; The client follows docs/CONFORMANCE.org: it reads only the fields of
 ;; the ACP v1 schema, it advertises only what it implements, and it
 ;; calls only what the agent advertised.
 
@@ -118,7 +118,7 @@ PATH is as in `emagent-acp-agent-capability' on CONNECTION."
 
 (defun emagent-acp-client-capabilities (handlers)
   "Return the clientCapabilities that HANDLERS can serve.
-Only implemented features are advertised (docs/CONFORMANCE.md)."
+Only implemented features are advertised (docs/CONFORMANCE.org)."
   (let ((caps nil))
     (when (plist-get handlers :fs-read) (setq caps (plist-put caps :readTextFile t)))
     (when (plist-get handlers :fs-write) (setq caps (plist-put caps :writeTextFile t)))

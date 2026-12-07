@@ -17,14 +17,14 @@ They are separate projects. Do not vendor them, do not add them as
 submodules, and do not patch them from here.
 
 The design and the protocol notes are in `docs/`. Start with
-`docs/technical_architecture.md`, `docs/CONFORMANCE.md`, and
-`docs/ACP-CLIENT.md`. The spec
+`docs/technical_architecture.org`, `docs/CONFORMANCE.org`, and
+`docs/ACP-CLIENT.org`. The spec
 copy is in `docs/acp/`.
 
 ## Rules
 
-1. **Conform to ACP v1, and only to ACP v1** (`docs/CONFORMANCE.md`). Each
-   client MUST in `docs/ACP-CLIENT.md` section 9 has a test. Advertise a
+1. **Conform to ACP v1, and only to ACP v1** (`docs/CONFORMANCE.org`). Each
+   client MUST in `docs/ACP-CLIENT.org` section 9 has a test. Advertise a
    capability only when the code implements it, and never advertise a
    vendor `_meta` opt-in. Never call a method that the agent did not
    advertise. Never read `_meta`. Ignore unknown update variants, unknown
@@ -33,7 +33,7 @@ copy is in `docs/acp/`.
 2. **No special cases for agents.** No code path may depend on which agent
    is connected. Agent names appear only in the agent registry, and a lint
    test enforces this. When an agent breaks the spec, tolerate it, count
-   it, and record the loss in the CONFORMANCE.md matrix. Do not add a
+   it, and record the loss in the CONFORMANCE.org matrix. Do not add a
    workaround. Consistency is more important than streaming latency.
 3. **Layering.** `emagent-*` UI code uses only the public API of
    `emagent-acp-*` (names without `--`). The client library never requires
@@ -47,7 +47,7 @@ copy is in `docs/acp/`.
    selected buffer or window when a message arrives.
 5. **Org is the product.** The chat buffer is Org. ACP Markdown is
    converted to Org: fences become `#+begin_src`, and headings are demoted
-   below the turn heading. Text is line-buffered (CONFORMANCE.md rule 7),
+   below the turn heading. Text is line-buffered (CONFORMANCE.org rule 7),
    so the converter sees only complete lines and never rewrites text that
    is already in the buffer.
 6. **Simplicity.** Prefer a small amount of plain Elisp. Use `cl-defstruct`,

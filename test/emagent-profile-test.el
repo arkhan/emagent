@@ -4,7 +4,7 @@
 
 ;;; Commentary:
 
-;; Enforces docs/CONFORMANCE.md rules 1 to 3: the package code names no
+;; Enforces docs/CONFORMANCE.org rules 1 to 3: the package code names no
 ;; agent and never reads or writes `_meta'.  Only the agent registry
 ;; may name agents.
 

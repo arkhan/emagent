@@ -8,7 +8,7 @@
 ;; one `session/update' into the session state, and returns a small
 ;; change record that tells views what changed.  This is the only
 ;; place that reads update payloads, so it is the normalization
-;; boundary of docs/CONFORMANCE.md (rule 4).
+;; boundary of docs/CONFORMANCE.org (rule 4).
 ;;
 ;; Only fields that the ACP v1 schema defines are read.  Unknown
 ;; update variants are ignored.  The model has no agent-specific

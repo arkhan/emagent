@@ -16,7 +16,7 @@
 ;; With EMAGENT_LIVE_RECORD set to a directory, each test writes its
 ;; redacted traffic to DIR/AGENT-TEST.jsonl and a result line to
 ;; DIR/AGENT-results.jsonl.  The offline suite replays the traffic
-;; (test/emagent-fixture-test.el); CONFORMANCE.md gets the results.
+;; (test/emagent-fixture-test.el); CONFORMANCE.org gets the results.
 
 ;;; Code:
 

@@ -5,7 +5,7 @@
 ;;; Commentary:
 
 ;; Tests for the connection and session API, one for each client MUST
-;; of docs/ACP-CLIENT.md section 9 (marked "MUST n"), the reducer, and
+;; of docs/ACP-CLIENT.org section 9 (marked "MUST n"), the reducer, and
 ;; replays of the recorded agent probes.
 
 ;;; Code:

@@ -7,7 +7,7 @@
 ;; `emagent-refine' replaces the region (or the buffer) with the
 ;; agent's rewrite of it.  Each refine runs in its own short-lived
 ;; session.  The refine instructions go where the agent's capabilities
-;; allow, and nowhere else (docs/CONFORMANCE.md rule 4):
+;; allow, and nowhere else (docs/CONFORMANCE.org rule 4):
 ;;
 ;;   sessionCapabilities.systemPrompt.mode.override -> systemPrompt override
 ;;   sessionCapabilities.systemPrompt               -> systemPrompt append
