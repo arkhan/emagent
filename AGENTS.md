@@ -166,4 +166,6 @@ tools/acp-probe.py --prompt "hi" -- npx -y @agentclientprotocol/claude-agent-acp
 
 ## Commits
 
-Use Conventional Commits.
+Use Conventional Commits. Record notable user-facing changes (new commands,
+options, behavior changes, or protocol updates) in `CHANGELOG.org` under a
+dated `* YYYY-MM-DD` heading in the same commit.
