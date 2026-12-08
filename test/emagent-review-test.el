@@ -283,6 +283,49 @@ Tool calls and thoughts are left out; Markdown is converted."
         (should (eq 'idle (emagent-acp-session-state
                            (emagent-test-chat-session source))))))))
 
+(ert-deftest emagent-review-prefix-hands-off-to-another-chat ()
+  "With a prefix argument, diff and transcript send ask for the target chat."
+  (emagent-review-test-with-repo repo
+    (emagent-review-test-with-chat source
+      (emagent-review-test-with-chat destination
+        (let* ((source-view (emagent-test-chat-view source))
+               (target-view (emagent-test-chat-view destination))
+               (target-name (buffer-name (emagent--view-buffer target-view))))
+          (setf (emagent--view-directory source-view) (directory-file-name repo))
+          (with-temp-file (expand-file-name "a.txt" repo)
+            (insert "one\nchanged\n"))
+          (emagent-review-test--turn source "hi" "hello")
+          (cl-letf (((symbol-function 'emagent--all-views)
+                     (lambda () (list source-view target-view)))
+                    ((symbol-function 'completing-read)
+                     (lambda (&rest _) target-name)))
+            ;; Transcript handoff with C-u
+            (let ((tbuf (emagent-review--transcript-buffer source-view)))
+              (unwind-protect
+                  (with-current-buffer tbuf
+                    (goto-char (point-max))
+                    (insert "Please review this.\n")
+                    (save-window-excursion (emagent-transcript-send t)))
+                (kill-buffer tbuf)))
+            (should (string-search "Please review this."
+                                   (emagent-review-test--last-text destination)))
+            (should (eq 'idle (emagent-acp-session-state
+                               (emagent-test-chat-session source))))
+            ;; Finish destination turn so we can test diff handoff too.
+            (emagent-test--end-turn destination)
+            ;; Diff handoff with C-u
+            (let ((dbuf (emagent-review--diff-buffer source-view)))
+              (unwind-protect
+                  (with-current-buffer dbuf
+                    (goto-char (point-max))
+                    (insert "Check this diff.\n")
+                    (save-window-excursion (emagent-diff-send t)))
+                (kill-buffer dbuf)))
+            (should (string-search "Check this diff."
+                                   (emagent-review-test--last-text destination)))
+            (should (eq 'idle (emagent-acp-session-state
+                               (emagent-test-chat-session source))))))))))
+
 ;;;; Side panes
 
 (defun emagent-review-test--panes (chat)

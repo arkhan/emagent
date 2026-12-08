@@ -201,6 +201,23 @@ To see at a glance whether any chat needs you, turn on
 ~emagent-mode-line-mode~. It adds a short note such as `ACP[1 ask, 2
 run]` to every mode line.
 
+** Hand off a diff, turn, or buffer to another agent
+
+When two agents share a project, you can pass work from one to the
+other without copying and pasting:
+
+- *Hand off a diff.* In the first chat, press ~C-c C-d~ to open the Git
+  diff of the changes. Add any inline comments you want, then press
+  ~C-u C-c C-c~ (or ~C-u C-c C-h~ for just the hunk at point) and
+  choose the second chat.
+- *Hand off the latest turn.* Press ~C-c C-v~ to open the latest turn
+  as Org, write your notes inline, and press ~C-u C-c C-c~ to send it
+  to another chat.
+- *Hand off a full conversation or Org notes.* Press ~C-c C-e~ to
+  export the conversation to an Org buffer (or open any Org buffer and
+  narrow it with ~C-x n s~), then run ~M-x emagent-send-buffer~
+  (~C-c a b~) and pick the destination chat.
+
 ** Keep the agents out of each other’s way
 
 Agents in the same directory edit the same files. If two agents change

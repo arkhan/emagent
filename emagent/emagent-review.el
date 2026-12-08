@@ -58,20 +58,23 @@ turn when they are in the list."
 (defvar-local emagent-review--view nil
   "The chat view that this review buffer belongs to, or nil.")
 
-(defun emagent-review--target ()
+(defun emagent-review--target (&optional choose)
   "Return the chat view for the prompt of this buffer.
-That is the chat of the review buffer, else the chat of the
-project, else a chat that the user chooses."
-  (let ((view emagent-review--view))
+That is the chat of the review buffer, else a chat that the user
+chooses.  With CHOOSE non-nil, choose a chat even when this
+buffer belongs to one."
+  (let ((view (and (not choose) emagent-review--view)))
     (if (and view (buffer-live-p (emagent--view-buffer view)))
         view
-      (emagent-read-view "Send to chat: "))))
+      (let ((emagent--buffer-view nil))
+        (emagent-read-view "Send to chat: ")))))
 
-(defun emagent-review--send (text)
-  "Send TEXT to the chat of this buffer and show the chat."
-  (let ((view (emagent-review--target)))
-    (when (string-blank-p text)
-      (user-error "Nothing to send"))
+(defun emagent-review--send (text &optional choose)
+  "Send TEXT to the chat of this buffer and show the chat.
+With CHOOSE non-nil, choose the destination chat."
+  (when (string-blank-p text)
+    (user-error "Nothing to send"))
+  (let ((view (emagent-review--target choose)))
     (emagent-send-text view (string-trim text))
     (pop-to-buffer (emagent--view-buffer view))))
 
@@ -155,12 +158,14 @@ point with \\[emagent-diff-send-hunk].
   "# Goal\nAddress the review comments in the diff below.\n\n# Instructions\nI wrote comments directly into the diff.  Treat them as requested changes, and change the working tree to match.\n\n# Diff with comments\n\n"
   "The text before the diff in a diff prompt.")
 
-(defun emagent-diff-send ()
-  "Send this diff, with the comments in it, to a chat."
-  (interactive)
+(defun emagent-diff-send (&optional choose)
+  "Send this diff, with the comments in it, to a chat.
+With a prefix argument (CHOOSE), ask which chat to send it to."
+  (interactive "P")
   (emagent-review--send
    (concat emagent-review--diff-preamble
-           (emagent--fence (buffer-substring-no-properties (point-min) (point-max))))))
+           (emagent--fence (buffer-substring-no-properties (point-min) (point-max))))
+   choose))
 
 (defun emagent-review--diff-buffer (view)
   "Update the diff buffer of VIEW and return it, or nil without a diff."
@@ -196,12 +201,14 @@ The buffer is in `diff-mode' with `emagent-diff-mode'."
                        (buffer-substring-no-properties (point) (progn (diff-hunk-next) (point))))))
         (concat header (buffer-substring-no-properties start end))))))
 
-(defun emagent-diff-send-hunk ()
-  "Send the diff hunk at point, with its comments, to a chat."
-  (interactive)
+(defun emagent-diff-send-hunk (&optional choose)
+  "Send the diff hunk at point, with its comments, to a chat.
+With a prefix argument (CHOOSE), ask which chat to send it to."
+  (interactive "P")
   (let ((hunk (or (emagent-review--hunk-at-point) (user-error "No diff hunk at point"))))
     (emagent-review--send (concat "# Goal\nAddress the comments in this hunk, or improve the change.\n\n# Hunk\n"
-                                  (emagent--fence hunk)))))
+                                  (emagent--fence hunk))
+                          choose)))
 
 ;;;; Transcript
 
@@ -239,10 +246,11 @@ Consecutive agent messages share one heading."
           (push (concat (emagent-org-convert text (1+ level)) "\n") parts))))
     (apply #'concat (nreverse parts))))
 
-(defun emagent-transcript-send ()
-  "Send this transcript, with your feedback in it, to its chat."
-  (interactive)
-  (emagent-send-buffer (emagent-review--target)))
+(defun emagent-transcript-send (&optional choose)
+  "Send this transcript, with your feedback in it, to its chat.
+With a prefix argument (CHOOSE), ask which chat to send it to."
+  (interactive "P")
+  (emagent-send-buffer (unless choose (emagent-review--target))))
 
 (defvar-keymap emagent-transcript-review-mode-map
   :doc "Keymap of `emagent-transcript-review-mode'."

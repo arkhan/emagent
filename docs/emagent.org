@@ -271,8 +271,9 @@ roots.
 =C-c C-d= shows the Git diff of the session directory in =diff-mode=,
 with =emagent-diff-mode= on.  Write comments between the lines, then
 type =C-c C-c= to send the whole diff, or =C-c C-h= to send only the
-hunk at point.  The diff includes new files, and the real Git index
-stays unchanged.
+hunk at point.  Prefix either key with =C-u= to choose a different
+chat (for example, to hand a diff off to another agent for review).
+The diff includes new files, and the real Git index stays unchanged.
 
 =emagent-diff-mode= works in any =diff-mode= buffer, for example after
 =vc-diff= or on a patch file: =M-x emagent-diff-mode=, then =C-c C-c=.
@@ -280,7 +281,8 @@ It sends to the chat of the buffer, else to the only chat, else to a
 chat that you choose.
 
 =C-c C-v= shows the latest turn in an Org buffer.  Write feedback into
-it, then send it with =C-c C-c=.
+it, then send it with =C-c C-c= (or =C-u C-c C-c= to hand it off to
+another chat).
 
 After each turn emagent updates the diff and transcript buffers in
 the background.  =C-c C-w= shows them,

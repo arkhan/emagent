@@ -4,6 +4,9 @@ Notable changes to ~emagent~ and ~emagent-acp-client~.
 
 * 2026-12-08
 
+- Support =C-u= handoff in diff and transcript review buffers (=C-u C-c C-c=
+  and =C-u C-c C-h=) to send a diff, hunk, or transcript review to a different
+  chat session.
 - Add ~emagent-send-buffer~ (bound to =b= in ~emagent-command-map~) to send the
   accessible text of the current buffer—respecting narrowing—as a prompt to an
   existing chat, without modifying whitespace or expanding =@path= mentions.

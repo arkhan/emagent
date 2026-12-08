@@ -155,8 +155,8 @@ Keys in the chat buffer:
 | ~C-c C-u~ | Go to a chat that asks or has new output. |
 | ~C-u C-c C-c~ | Send one of the agent's commands. |
 | ~C-c C-k~ | Cancel the turn. |
-| ~C-c C-d~ | Show the Git diff in ~diff-mode~. There, ~C-c C-c~ sends it with your comments, and ~C-c C-h~ sends one hunk. |
-| ~C-c C-v~ | Review the latest turn; ~C-c C-c~ sends your feedback. |
+| ~C-c C-d~ | Show the Git diff in ~diff-mode~. There, ~C-c C-c~ sends it with your comments, and ~C-c C-h~ sends one hunk (prefix with ~C-u~ to send to another chat). |
+| ~C-c C-v~ | Review the latest turn; ~C-c C-c~ sends your feedback (~C-u C-c C-c~ hands it off to another chat). |
 | ~C-c C-w~ | Show the diff, the latest turn and ~vc-dir~ in side windows. |
 | ~C-c C-e~ | Export the conversation to Org. |
 | ~C-c C-a~ | Attach a file. |
