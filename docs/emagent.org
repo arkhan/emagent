@@ -374,8 +374,20 @@ It has no key by default; bind it yourself:
 | =c=   | ~emagent-region~           |
 | =SPC= | ~emagent-attach-region~    |
 | =f=   | ~emagent-attach-file~      |
+| =b=   | ~emagent-send-buffer~      |
 | =d=   | ~emagent-diff-review~      |
 | =w=   | ~emagent-show-side-panes~  |
+
+=M-x emagent-send-buffer= sends the current buffer's accessible text to
+an existing chat.  Narrow the buffer first to send just a subtree or
+section.  Whitespace and unsaved edits are preserved; =@path= references
+stay literal.  With several chats, choose the destination; with one,
+it is selected automatically.  The destination's pending attachments
+go with the prompt.  A busy chat reports an error.
+
+To send a conversation to another chat, export it with =C-c C-e= and
+run ~emagent-send-buffer~ in the exported Org buffer.  In a transcript
+review buffer, =C-c C-c= sends its text to the associated chat.
 
 =emagent-project-mode= binds =a= in =project-prefix-map=, so =C-x p a=
 opens the chat of the current project, and it adds "Agent" to the menu

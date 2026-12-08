@@ -1,0 +1,10 @@
+#+title: Changelog
+
+Notable changes to ~emagent~ and ~emagent-acp-client~.
+
+* 2026-12-08
+
+- Add ~emagent-send-buffer~ (bound to =b= in ~emagent-command-map~) to send the
+  accessible text of the current buffer—respecting narrowing—as a prompt to an
+  existing chat, without modifying whitespace or expanding =@path= mentions.
+  ~emagent-transcript-send~ now delegates to it.

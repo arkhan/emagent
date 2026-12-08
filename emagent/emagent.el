@@ -2503,6 +2503,20 @@ an agent command first."
                                 (deactivate-mark))))
      (t (emagent-send-text view (emagent--read-prompt "Prompt: "))))))
 
+;;;###autoload
+(defun emagent-send-buffer (&optional view)
+  "Send the accessible text of the current buffer as a prompt to VIEW.
+Respect narrowing.  When VIEW is nil, select an existing chat."
+  (interactive)
+  (let ((text (buffer-substring-no-properties (point-min) (point-max))))
+    (when (string-blank-p text)
+      (user-error "Nothing to send"))
+    (let ((view (or view
+                    (let ((emagent--buffer-view nil))
+                      (emagent-read-view "Send buffer to chat: ")))))
+      (emagent-send-text view text)
+      (pop-to-buffer (emagent--view-buffer view)))))
+
 (defun emagent-send-command ()
   "Send one of the commands that the agent advertises."
   (interactive)
@@ -2756,6 +2770,7 @@ It has no default binding.  Bind it to a key of your choice:
   "c" #'emagent-region
   "SPC" #'emagent-attach-region
   "f" #'emagent-attach-file
+  "b" #'emagent-send-buffer
   "d" #'emagent-diff-review
   "w" #'emagent-show-side-panes)
 

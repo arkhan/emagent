@@ -242,7 +242,7 @@ Consecutive agent messages share one heading."
 (defun emagent-transcript-send ()
   "Send this transcript, with your feedback in it, to its chat."
   (interactive)
-  (emagent-review--send (buffer-substring-no-properties (point-min) (point-max))))
+  (emagent-send-buffer (emagent-review--target)))
 
 (defvar-keymap emagent-transcript-review-mode-map
   :doc "Keymap of `emagent-transcript-review-mode'."

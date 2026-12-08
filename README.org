@@ -142,6 +142,7 @@ roots.
 | ~M-x emagent-region~ | Chat briefly about the region. |
 | ~M-x emagent-attach-region~ | Attach the region to the next prompt of a chat. |
 | ~M-x emagent-attach-file~ | Attach a file to the next prompt of a chat. |
+| ~M-x emagent-send-buffer~ | Send the current buffer, or its narrowed portion, as a prompt to a chat. |
 
 Keys in the chat buffer:
 

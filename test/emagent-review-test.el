@@ -228,6 +228,61 @@ Tool calls and thoughts are left out; Markdown is converted."
                      (buffer-string))))
         (kill-buffer buffer)))))
 
+;;;; Sending buffers
+
+(ert-deftest emagent-send-buffer-preserves-accessible-text ()
+  "Send narrowed text literally, without expanding file mentions."
+  (emagent-review-test-with-repo repo
+    (emagent-review-test-with-chat chat
+      (let ((view (emagent-test-chat-view chat))
+            (text "  * Notes\n  @a.txt\n\n"))
+        (setf (emagent--view-directory view) (directory-file-name repo))
+        (with-temp-buffer
+          (insert "Before\n")
+          (let ((start (point)))
+            (insert (propertize text 'face 'bold))
+            (let ((end (point)))
+              (insert "After\n")
+              (narrow-to-region start end)))
+          (let ((tick (buffer-chars-modified-tick)))
+            (save-window-excursion (emagent-send-buffer view))
+            (should (= tick (buffer-chars-modified-tick)))
+            (should (equal text (buffer-string)))))
+        (let ((blocks (emagent-acp-json-get
+                       (emagent-test-wire-last (emagent-test-chat-wire chat))
+                       :params :prompt)))
+          (should (= 1 (length blocks)))
+          (should (equal text (plist-get (aref blocks 0) :text))))))))
+
+(ert-deftest emagent-send-buffer-empty-before-selection ()
+  "An empty buffer fails before asking for a destination."
+  (with-temp-buffer
+    (insert " \t\n")
+    (cl-letf (((symbol-function 'emagent-read-view)
+               (lambda (&rest _) (ert-fail "Asked for a destination"))))
+      (should-error (emagent-send-buffer) :type 'user-error))))
+
+(ert-deftest emagent-send-buffer-selects-another-chat ()
+  "Sending from a chat uses the destination picker and captures source text."
+  (emagent-review-test-with-chat source
+    (emagent-review-test-with-chat destination
+      (let* ((source-view (emagent-test-chat-view source))
+             (target-view (emagent-test-chat-view destination))
+             (target-buffer (emagent--view-buffer target-view))
+             (target-name (buffer-name target-buffer)))
+        (with-current-buffer (emagent--view-buffer source-view)
+          (let ((text (buffer-substring-no-properties (point-min) (point-max))))
+            (cl-letf (((symbol-function 'emagent--all-views)
+                       (lambda () (list source-view target-view)))
+                      ((symbol-function 'completing-read)
+                       (lambda (&rest _)
+                         (set-buffer target-buffer)
+                         target-name)))
+              (save-window-excursion (emagent-send-buffer)))
+            (should (equal text (emagent-review-test--last-text destination)))))
+        (should (eq 'idle (emagent-acp-session-state
+                           (emagent-test-chat-session source))))))))
+
 ;;;; Side panes
 
 (defun emagent-review-test--panes (chat)
