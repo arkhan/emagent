@@ -180,6 +180,13 @@ their contents when the agent supports embedded context.
 =M-x emagent-attach-region=
 attaches the selected text from any buffer.
 
+A long paste can go to a file instead of the prompt.  Set
+~emagent-paste-file-threshold~ to a cons (CHARACTERS . LINES), for
+example =(1500 . 15)=.  Then =C-y= and a terminal paste in the input
+save a paste above that size in ~emagent-paste-directory~ and attach it
+like =C-c C-a=.  The option is nil by default, and a prefix argument
+makes =C-y= a normal yank.
+
 ** Completion
 
 Type =/= or a partial command at the start of the prompt to complete
