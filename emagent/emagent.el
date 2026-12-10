@@ -2336,14 +2336,15 @@ returns them."
         (emagent--attach view session)
         (emagent--view-buffer view)))))
 
-(defun emagent-switch-session (&optional replace)
-  "Open a session that the agent lists, in a chat buffer.
-With prefix argument REPLACE, show it in the current window and
-close the source chat if it has no draft and no other window shows it."
+(defun emagent-switch-session (&optional keep-source)
+  "Show a session that the agent lists in the current chat window.
+Close the source chat after the target opens if the source has no
+draft or attachments and no other window shows it.  With prefix
+argument KEEP-SOURCE, open the session and keep the source chat."
   (interactive "P")
   (let* ((view (emagent--view))
          (connection (emagent--view-connection view))
-         (window (and replace (selected-window))))
+         (window (unless keep-source (selected-window))))
     (unless (emagent-acp-agent-capability connection :sessionCapabilities :list)
       (user-error "The agent cannot list sessions"))
     (emagent-acp-session-list
