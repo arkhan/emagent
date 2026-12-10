@@ -489,6 +489,33 @@
           (when (buffer-live-p target)
             (kill-buffer target)))))))
 
+(ert-deftest emagent-switch-session-prefix-preserves-draft-on-resume ()
+  "A prefix switch can resume a session while preserving the source draft."
+  (let ((emagent-test--caps '(:sessionCapabilities (:list t :resume t))))
+    (emagent-test-with-chat chat
+      (let* ((view (emagent-test-chat-view chat))
+             (source (emagent--view-buffer view))
+             target)
+        (save-window-excursion
+          (switch-to-buffer source)
+          (emagent--set-input view "Unsent draft")
+          (unwind-protect
+              (cl-letf (((symbol-function 'completing-read)
+                         (lambda (_prompt table &rest _)
+                           (car (all-completions "" table)))))
+                (emagent-test--with-timer-queue
+                  (emagent-switch-session t)
+                  (emagent-test--feed-list chat (list '(:sessionId "saved")))
+                  (should (equal (plist-get (emagent-test-wire-last
+                                             (emagent-test-chat-wire chat)) :method)
+                                 "session/resume"))
+                  (emagent-test--reply chat nil)
+                  (setq target (window-buffer (selected-window)))
+                  (should-not (eq target source))
+                  (should (equal (emagent--input view) "Unsent draft"))))
+            (when (and (buffer-live-p target) (not (eq source target)))
+              (kill-buffer target))))))))
+
 (ert-deftest emagent-two-sessions-one-connection ()
   "Two sessions on one connection render into their own buffers."
   (emagent-test-with-chat one

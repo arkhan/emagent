@@ -2336,17 +2336,20 @@ returns them."
         (emagent--attach view session)
         (emagent--view-buffer view)))))
 
-(defun emagent-switch-session ()
-  "Open a session that the agent lists, in a chat buffer."
-  (interactive)
+(defun emagent-switch-session (&optional replace)
+  "Open a session that the agent lists, in a chat buffer.
+With prefix argument REPLACE, show it in the current window and
+close the source chat if it has no draft and no other window shows it."
+  (interactive "P")
   (let* ((view (emagent--view))
-         (connection (emagent--view-connection view)))
+         (connection (emagent--view-connection view))
+         (window (and replace (selected-window))))
     (unless (emagent-acp-agent-capability connection :sessionCapabilities :list)
       (user-error "The agent cannot list sessions"))
     (emagent-acp-session-list
      connection :cwd (emagent--view-directory view)
      :on-success (lambda (sessions _cursor)
-                   (run-at-time 0 nil #'emagent--pick-session view sessions))
+                   (run-at-time 0 nil #'emagent--pick-session view sessions window))
      :on-error (lambda (err) (message "session/list: %s" (emagent--error-text err))))))
 
 (defun emagent--session-choice (info)
@@ -2364,8 +2367,27 @@ same.  Without a title, the id identifies the choice on its own."
                                 (format "(%s)" (plist-get info :sessionId))))))
     (cons (string-join parts "  ") info)))
 
-(defun emagent--pick-session (view sessions)
-  "Ask for one of SESSIONS (SessionInfo plists) and open it for VIEW."
+(defun emagent--replace-session-view (view target window)
+  "Show TARGET in WINDOW if it still shows VIEW, then retire VIEW if safe."
+  (let ((source (emagent--view-buffer view)))
+    (when (and (buffer-live-p target)
+               (not (eq source target))
+               (window-live-p window)
+               (eq (window-buffer window) source)
+               (not (window-dedicated-p window)))
+      (set-window-buffer window target)
+      (when (and (buffer-live-p source)
+                 (not (get-buffer-window-list source nil t))
+                 (null (emagent--view-attachments view))
+                 (with-current-buffer source
+                   (save-restriction
+                     (widen)
+                     (string-empty-p (emagent--input view)))))
+        (kill-buffer source)))))
+
+(defun emagent--pick-session (view sessions &optional window)
+  "Ask for one of SESSIONS (SessionInfo plists) and open it for VIEW.
+With WINDOW, replace VIEW there when the selected session is ready."
   (let* ((connection (emagent--view-connection view))
          (choices (mapcar #'emagent--session-choice sessions))
          (info (cdr (assoc (completing-read
@@ -2382,7 +2404,12 @@ same.  Without a title, the id identifies the choice on its own."
          (directory (or (plist-get info :cwd) (emagent--view-directory view)))
          (open (gethash id (emagent-acp-connection-sessions connection))))
     (cond
-     (open (pop-to-buffer (emagent-open-session open)))
+     ((and window open (eq open (emagent--view-session view))) nil)
+     (open
+      (let ((target (emagent-open-session open)))
+        (if window
+            (emagent--replace-session-view view target window)
+          (pop-to-buffer target))))
      ((or (emagent-acp-agent-capability connection :loadSession)
           (emagent-acp-agent-capability connection :sessionCapabilities :resume))
       (let* ((load (emagent-acp-agent-capability connection :loadSession))
@@ -2394,14 +2421,28 @@ same.  Without a title, the id identifies the choice on its own."
                        (when (and title (not (emagent-acp-session-title session)))
                          (setf (emagent-acp-session-title session) title))
                        (emagent--attach new session))))
-        (funcall (if load #'emagent-acp-session-load #'emagent-acp-session-resume)
-                 connection id directory
-                 (if load :on-subscribe :on-success) attach
-                 :on-error (lambda (err)
-                             (emagent--note new (format "%s failed: %s"
-                                                        (if load "Load" "Resume")
-                                                        (emagent--error-text err)))))
-        (pop-to-buffer (emagent--view-buffer new))))
+        (apply (if load #'emagent-acp-session-load #'emagent-acp-session-resume)
+               connection id directory
+               :on-success (lambda (session)
+                             (let ((target (emagent--view-buffer new)))
+                               (when (buffer-live-p target)
+                                 (unless load (funcall attach session))
+                                 (when window
+                                   (run-at-time 0 nil #'emagent--replace-session-view
+                                                view target window)))))
+               :on-error (lambda (err)
+                           (let ((reason (format "%s failed: %s"
+                                                 (if load "Load" "Resume")
+                                                 (emagent--error-text err))))
+                             (if window
+                                 (progn
+                                   (when (buffer-live-p (emagent--view-buffer new))
+                                     (kill-buffer (emagent--view-buffer new)))
+                                   (message "%s" reason))
+                               (emagent--note new reason))))
+               (when load (list :on-subscribe attach)))
+        (unless window
+          (pop-to-buffer (emagent--view-buffer new)))))
      (t (user-error "The agent can neither load nor resume sessions")))))
 
 ;;;; Prompts

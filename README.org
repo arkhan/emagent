@@ -167,6 +167,7 @@ Keys in the chat buffer:
 | ~C-c C-t~ | Set the permission policy: ask, allow or reject. |
 | ~C-c C-r~ | Answer a permission request. |
 | ~C-c C-s~ | Open another session that the agent lists. |
+| ~C-u C-c C-s~ | Replace the current chat with the selected session. Chats with drafts or other windows stay open. |
 | ~C-c C-i~ | Show the session status. |
 | ~C-c C-z~, ~C-c C-o~ | Fold all tool calls, unfold them. ~TAB~ folds one section. |
 
