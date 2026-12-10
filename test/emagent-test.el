@@ -431,8 +431,6 @@
     (let ((emagent-title-width nil))
       (should (equal (emagent--truncate-title long) long)))))
 
-(defvar emagent-switch-replace-buffer)
-
 (ert-deftest emagent-switch-session-keeps-source-and-loads-target ()
   "The keep-source shortcut opens the target for either default."
   (dolist (emagent-switch-replace-buffer '(t nil))

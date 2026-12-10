@@ -6,7 +6,8 @@ Notable changes to ~emagent~ and ~emagent-acp-client~.
 
 - =C-c C-s= now replaces the current chat after the selected session opens.
   Chats with drafts, pending attachments, or other windows stay open.
-  Use =C-u C-c C-s= to open a session and keep the source chat.
+  Use =C-u C-c C-s= to open a session and keep the source chat.  Set
+  ~emagent-switch-replace-buffer~ to nil to reverse the shortcuts.
 - Restrict automatic empty-session cleanup to new chats created by emagent.
   Closing a saved session before its history has replayed keeps that session.
 - Follow ~nextCursor~ in ~emagent-acp-session-list~: a page may be empty and
