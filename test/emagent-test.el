@@ -431,65 +431,69 @@
     (let ((emagent-title-width nil))
       (should (equal (emagent--truncate-title long) long)))))
 
-(ert-deftest emagent-switch-session-prefix-loads-and-labels ()
-  "A prefix switch opens the chosen session and keeps the source."
-  (emagent-test-with-chat chat
-    (let (shown)
-      (cl-letf (((symbol-function 'completing-read)
-                 (lambda (_prompt table &rest _)
-                   (car (all-completions "" table))))
-                ((symbol-function 'pop-to-buffer)
-                 (lambda (buffer &rest _) (setq shown buffer))))
-        (emagent-test--with-timer-queue
-          (with-current-buffer (emagent--view-buffer (emagent-test-chat-view chat))
-            (let ((current-prefix-arg '(4)))
-              (call-interactively #'emagent-switch-session)))
-          (should (equal (plist-get (emagent-test-wire-last (emagent-test-chat-wire chat))
-                                    :method)
-                         "session/list"))
-          ;; The rpi agent sends no titles: the label is the directory.
-          (let ((dir (directory-file-name (expand-file-name temporary-file-directory))))
-            (emagent-test--feed-list
-             chat (list (list :sessionId "old" :cwd dir)
-                        '(:sessionId "named" :cwd "/tmp/p" :title "Named session")))
-            ;; completing-read picked the first choice, then the picker loads it.
-            (let ((params (plist-get (emagent-test-wire-last (emagent-test-chat-wire chat))
-                                     :params)))
-              (should (equal (plist-get params :sessionId) "old"))
-              (should (equal (plist-get params :cwd) dir)))
-            (should (bufferp shown))
-            (emagent-test--reply chat nil)
-            (should (buffer-live-p (emagent--view-buffer (emagent-test-chat-view chat))))
-            (should (equal (emagent-acp-session-title
-                            (gethash "old" (emagent-acp-connection-sessions
-                                             (emagent-test-chat-connection chat))))
-                           nil))))))))
+(defvar emagent-switch-replace-buffer)
+
+(ert-deftest emagent-switch-session-keeps-source-and-loads-target ()
+  "The keep-source shortcut opens the target for either default."
+  (dolist (emagent-switch-replace-buffer '(t nil))
+    (emagent-test-with-chat chat
+      (let (shown)
+        (cl-letf (((symbol-function 'completing-read)
+                   (lambda (_prompt table &rest _)
+                     (car (all-completions "" table))))
+                  ((symbol-function 'pop-to-buffer)
+                   (lambda (buffer &rest _) (setq shown buffer))))
+          (emagent-test--with-timer-queue
+            (with-current-buffer (emagent--view-buffer (emagent-test-chat-view chat))
+              (let ((current-prefix-arg (and emagent-switch-replace-buffer '(4))))
+                (call-interactively #'emagent-switch-session)))
+            (should (equal (plist-get (emagent-test-wire-last (emagent-test-chat-wire chat))
+                                      :method)
+                           "session/list"))
+            ;; The rpi agent sends no titles: the label is the directory.
+            (let ((dir (directory-file-name (expand-file-name temporary-file-directory))))
+              (emagent-test--feed-list
+               chat (list (list :sessionId "old" :cwd dir)
+                          '(:sessionId "named" :cwd "/tmp/p" :title "Named session")))
+              ;; completing-read picked the first choice, then the picker loads it.
+              (let ((params (plist-get (emagent-test-wire-last (emagent-test-chat-wire chat))
+                                       :params)))
+                (should (equal (plist-get params :sessionId) "old"))
+                (should (equal (plist-get params :cwd) dir)))
+              (should (bufferp shown))
+              (emagent-test--reply chat nil)
+              (should (buffer-live-p (emagent--view-buffer (emagent-test-chat-view chat))))
+              (should (equal (emagent-acp-session-title
+                              (gethash "old" (emagent-acp-connection-sessions
+                                               (emagent-test-chat-connection chat))))
+                             nil)))))))))
 
 (ert-deftest emagent-switch-session-replaces-after-load ()
-  "A plain switch closes the source only after the target loads."
-  (emagent-test-with-chat chat
-    (let* ((view (emagent-test-chat-view chat))
-           (source (emagent--view-buffer view))
-           (connection (emagent-test-chat-connection chat))
-           target)
-      (save-window-excursion
-        (switch-to-buffer source)
-        (unwind-protect
-            (cl-letf (((symbol-function 'completing-read)
-                       (lambda (_prompt table &rest _)
-                         (car (all-completions "" table)))))
-              (emagent-test--with-timer-queue
-                (let ((current-prefix-arg nil))
-                  (call-interactively #'emagent-switch-session))
-                (emagent-test--feed-list chat (list '(:sessionId "saved")))
-                (let ((session (gethash "saved" (emagent-acp-connection-sessions connection))))
-                  (setq target (emagent-open-session session)))
-                (should (buffer-live-p source))
-                (emagent-test--reply chat nil)
-                (should-not (buffer-live-p source))
-                (should (eq (window-buffer (selected-window)) target))))
-          (when (buffer-live-p target)
-            (kill-buffer target)))))))
+  "The replace shortcut closes the source after load for either default."
+  (dolist (emagent-switch-replace-buffer '(t nil))
+    (emagent-test-with-chat chat
+      (let* ((view (emagent-test-chat-view chat))
+             (source (emagent--view-buffer view))
+             (connection (emagent-test-chat-connection chat))
+             target)
+        (save-window-excursion
+          (switch-to-buffer source)
+          (unwind-protect
+              (cl-letf (((symbol-function 'completing-read)
+                         (lambda (_prompt table &rest _)
+                           (car (all-completions "" table)))))
+                (emagent-test--with-timer-queue
+                  (let ((current-prefix-arg (unless emagent-switch-replace-buffer '(4))))
+                    (call-interactively #'emagent-switch-session))
+                  (emagent-test--feed-list chat (list '(:sessionId "saved")))
+                  (let ((session (gethash "saved" (emagent-acp-connection-sessions connection))))
+                    (setq target (emagent-open-session session)))
+                  (should (buffer-live-p source))
+                  (emagent-test--reply chat nil)
+                  (should-not (buffer-live-p source))
+                  (should (eq (window-buffer (selected-window)) target))))
+            (when (buffer-live-p target)
+              (kill-buffer target))))))))
 
 (ert-deftest emagent-switch-session-preserves-draft-on-resume ()
   "Resuming a session with a plain switch preserves the source draft."
