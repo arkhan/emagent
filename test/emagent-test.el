@@ -806,6 +806,31 @@
           (kill-buffer (emagent--view-buffer (emagent-test-chat-view chat)))))
       (should-not deleted))))
 
+(ert-deftest emagent-kill-loaded-buffer-before-replay-keeps-the-session ()
+  "Closing a loading chat preserves the existing remote session."
+  (let ((emagent-delete-empty-session t)
+        (emagent-test--caps '(:loadSession t :sessionCapabilities (:delete t)))
+        deleted)
+    (emagent-test-with-chat chat
+      (let* ((connection (emagent-test-chat-connection chat))
+             (view (emagent--make-view connection temporary-file-directory))
+             (buffer (emagent--view-buffer view)))
+        (unwind-protect
+            (progn
+              (emagent-acp-session-load
+               connection "saved-session" temporary-file-directory
+               :on-subscribe (lambda (session) (emagent--attach view session)))
+              (should (eq (emagent-acp-session-state (emagent--view-session view))
+                          'loading))
+              (cl-letf (((symbol-function 'emagent-acp-session-delete)
+                         (lambda (_connection id &rest _) (push id deleted))))
+                (let ((kill-buffer-query-functions nil))
+                  (kill-buffer buffer)))
+              (should-not deleted))
+          (when (buffer-live-p buffer)
+            (let ((kill-buffer-query-functions nil))
+              (kill-buffer buffer))))))))
+
 (ert-deftest emagent-kill-unused-buffer-off-option-keeps-session ()
   "With \`emagent-delete-empty-session' nil, nothing is deleted."
   (let ((emagent-delete-empty-session nil)
