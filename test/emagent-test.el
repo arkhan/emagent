@@ -463,6 +463,32 @@
                                              (emagent-test-chat-connection chat))))
                            nil))))))))
 
+(ert-deftest emagent-switch-session-prefix-replaces-after-load ()
+  "A prefix switch closes the source only after the target loads."
+  (emagent-test-with-chat chat
+    (let* ((view (emagent-test-chat-view chat))
+           (source (emagent--view-buffer view))
+           (connection (emagent-test-chat-connection chat))
+           target)
+      (save-window-excursion
+        (switch-to-buffer source)
+        (unwind-protect
+            (cl-letf (((symbol-function 'completing-read)
+                       (lambda (_prompt table &rest _)
+                         (car (all-completions "" table)))))
+              (emagent-test--with-timer-queue
+                (let ((current-prefix-arg '(4)))
+                  (call-interactively #'emagent-switch-session))
+                (emagent-test--feed-list chat (list '(:sessionId "saved")))
+                (let ((session (gethash "saved" (emagent-acp-connection-sessions connection))))
+                  (setq target (emagent-open-session session)))
+                (should (buffer-live-p source))
+                (emagent-test--reply chat nil)
+                (should-not (buffer-live-p source))
+                (should (eq (window-buffer (selected-window)) target))))
+          (when (buffer-live-p target)
+            (kill-buffer target)))))))
+
 (ert-deftest emagent-two-sessions-one-connection ()
   "Two sessions on one connection render into their own buffers."
   (emagent-test-with-chat one
