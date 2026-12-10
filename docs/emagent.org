@@ -239,9 +239,12 @@ Use =C-c C-e= to export the whole conversation to Org.
 ** Configuration of the agent
 
 =C-c C-m= changes an option that the agent advertises, such as the
-model, the mode or the reasoning effort.  =C-c C-s= lets you pick
-another session if the agent supports listing sessions.  =C-c C-i=
-shows the agent, the roots, the permission policy, the usage and the
+model, the mode or the reasoning effort.  If the agent lists sessions,
+=C-c C-s= replaces the current chat after the selected session opens.
+A source chat with a draft, pending attachments, or another window
+stays open.  Use =C-u C-c C-s= to keep the source chat open.  Set
+~emagent-switch-replace-buffer~ to nil to reverse these shortcuts.
+=C-c C-i= shows the agent, the roots, the permission policy, the usage and the
 last stop reason.  The header line names the agent, the directory and
 the session title.
 

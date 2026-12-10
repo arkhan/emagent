@@ -166,9 +166,12 @@ Keys in the chat buffer:
 | ~C-c C-m~ | Change a config option, such as the model or the mode. |
 | ~C-c C-t~ | Set the permission policy: ask, allow or reject. |
 | ~C-c C-r~ | Answer a permission request. |
-| ~C-c C-s~ | Open another session that the agent lists. |
+| ~C-c C-s~ | Switch to the selected session and replace the current chat by default. |
+| ~C-u C-c C-s~ | Switch to the selected session and keep the source chat open by default. |
 | ~C-c C-i~ | Show the session status. |
 | ~C-c C-z~, ~C-c C-o~ | Fold all tool calls, unfold them. ~TAB~ folds one section. |
+
+Set ~emagent-switch-replace-buffer~ to nil to swap the two shortcuts.
 
 For global shortcuts, hooks, and side window settings, see the
 [[file:docs/emagent.org][user manual]].
