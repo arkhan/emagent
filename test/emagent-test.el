@@ -733,7 +733,9 @@ except the spinner, which never runs."
 
 (ert-deftest emagent-turn-start-functions ()
   "The turn start hook runs at once, in the chat, before the turn can end."
-  (let* ((calls nil)
+  ;; Exercise the hook's normal error handling even when ERT enables debugging.
+  (let* ((debug-on-error nil)
+         (calls nil)
          (emagent-turn-start-functions
           (list (lambda (_view _text) (error "Boom"))
                 (lambda (view text) (push (list (current-buffer) view text) calls)))))
