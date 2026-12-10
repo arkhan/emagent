@@ -4,6 +4,8 @@ Notable changes to ~emagent~ and ~emagent-acp-client~.
 
 * 2026-12-10
 
+- Restrict automatic empty-session cleanup to new chats created by emagent.
+  Closing a saved session before its history has replayed keeps that session.
 - Follow ~nextCursor~ in ~emagent-acp-session-list~: a page may be empty and
   still carry a cursor, so the picker saw no sessions on such an agent
   (rpi-acp discovers incrementally). Without an explicit ~:cursor~, the client

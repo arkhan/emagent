@@ -2023,25 +2023,24 @@ Opening a chat creates a session at once, so closing a buffer that
 never sent a prompt would otherwise leave an empty session in the
 agent's `session/list'.  Deletion needs the agent's advertised
 `sessionCapabilities.delete'; without it the empty session stays.
-A session that sent a prompt, received a replay, or still has views
-is never deleted."
+Only sessions created by this chat client are eligible.  Loaded and
+resumed sessions, sessions that sent a prompt, and sessions still
+visible in another chat are kept."
   :type 'boolean
   :group 'emagent)
 
 (defun emagent--kill-buffer ()
   "Detach the view of this buffer.
-A session that never carried a turn is deleted, so that a chat the
-user only looked at does not leave an empty entry in the history."
+Delete an eligible new session when its last chat buffer closes."
   (when emagent--buffer-view
     (let ((session (emagent--view-session emagent--buffer-view)))
-      ;; Not yet attached, or the user wrote: keep the session.
       (when (and emagent-delete-empty-session
                  session
+                 (emagent--plist session :emagent-unused-new-session)
                  (null (emagent-acp-session-transcript session))
                  (null (emagent-acp-session-pending-permissions session))
                  (null (cdr (emagent--session-views session)))
-                 (memq (emagent-acp-session-state session)
-                       '(idle loading)))
+                 (eq (emagent-acp-session-state session) 'idle))
         (setf (emagent-acp-session-state session) 'closed)
         ;; Like `emagent-acp-session-close': forget the session, so the
         ;; connection may close with the last view.
@@ -2194,6 +2193,7 @@ view's buffer go to `emagent-acp-session-new'.  Then call
                      (if (not (buffer-live-p buffer))
                          ;; The chat was killed while the agent made it.
                          (emagent-acp-session-close session)
+                       (emagent--plist-put session :emagent-unused-new-session t)
                        (emagent--attach view session)
                        (when-let* ((function (buffer-local-value 'emagent--on-session buffer)))
                          (funcall function view)))))
@@ -2485,6 +2485,7 @@ embedded context, otherwise link files and quote regions."
     (unless (eq (emagent-acp-session-state session) 'idle)
       (user-error "The agent is busy (%s); C-c C-k cancels"
                   (emagent-acp-session-state session)))
+    (emagent--plist-put session :emagent-unused-new-session nil)
     (emagent-acp-prompt
      session blocks
      :on-error (lambda (_session err)
