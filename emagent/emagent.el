@@ -77,6 +77,21 @@ option.  Change it for one session with \\[emagent-set-permission-policy]."
   :type '(choice (const ask) (const allow) (const reject))
   :group 'emagent)
 
+(defcustom emagent-paste-file-threshold nil
+  "Pastes above this size are attached as a file instead of inserted.
+nil means never.  Otherwise a cons (CHARACTERS . LINES): a paste with
+more characters or more lines than that goes to a file."
+  :type '(choice (const :tag "Never" nil)
+                 (cons :tag "Above"
+                       (integer :tag "Characters")
+                       (integer :tag "Lines")))
+  :group 'emagent)
+
+(defcustom emagent-paste-directory (locate-user-emacs-file "emagent/pastes/")
+  "Directory where long pastes are saved as text files."
+  :type 'directory
+  :group 'emagent)
+
 (defcustom emagent-history-file (locate-user-emacs-file "emagent-history.el")
   "File that keeps the prompt history between Emacs sessions."
   :type 'file
@@ -327,6 +342,18 @@ Newlines and every other control character, including the escape
 that starts a terminal sequence, become a space: agent text must not
 add a line, a heading or a control sequence."
   (string-trim (replace-regexp-in-string "[\0-\037\177\u0080-\u009f]+" " " (or text ""))))
+
+(defcustom emagent-title-width 48
+  "Maximum characters of a session title shown in the header line.
+A longer title is cut with an ellipsis.  nil shows it in full."
+  :type '(choice (const :tag "No limit" nil) natnum)
+  :group 'emagent)
+
+(defun emagent--truncate-title (title)
+  "Return TITLE cut to `emagent-title-width', for the header line."
+  (if (and emagent-title-width (> (length title) emagent-title-width))
+      (concat (substring title 0 emagent-title-width) "…")
+    title))
 
 (defun emagent--plist (object key)
   "Return the value of KEY in the UI plist of OBJECT.
@@ -1539,7 +1566,8 @@ the model, the mode, the usage, and what waits for the user."
                               'face 'bold)
               (funcall dim " · ") (abbreviate-file-name (emagent--view-directory view))
               (if-let* ((title (and session (emagent-acp-session-title session))))
-                  (concat (funcall dim " · ") (emagent--one-line title))
+                  (concat (funcall dim " · ")
+                          (emagent--truncate-title (emagent--one-line title)))
                 "")
               "   " (mapconcat #'identity items (funcall dim " · "))
               (funcall dim (substitute-command-keys
@@ -1718,6 +1746,10 @@ shows the sessions."
 (autoload 'emagent-export-org "emagent-review" nil t)
 (autoload 'emagent-review-after-turn "emagent-review")
 (autoload 'emagent-menu "emagent-menu" "Show the menu of this chat." t)
+(autoload 'emagent-paste-image "emagent-clipboard" nil t)
+(autoload 'emagent-clipboard-yank-media "emagent-clipboard")
+(autoload 'emagent-yank "emagent-paste" nil t)
+(autoload 'emagent-xterm-paste "emagent-paste" nil t)
 
 ;;;###autoload
 (defun emagent-next-active ()
@@ -1760,6 +1792,9 @@ location; elsewhere it does what Org does."
   "C-c C-y" #'emagent-yank-last-response
   "C-c C-n" #'emagent-resend-last
   "C-c C-a" #'emagent-attach-file
+  "C-c C-p" #'emagent-paste-image
+  "<remap> <yank>" #'emagent-yank
+  "<xterm-paste>" #'emagent-xterm-paste
   "C-c C-m" #'emagent-config
   "C-c C-d" #'emagent-diff-review
   "C-c C-v" #'emagent-transcript-review
@@ -1798,6 +1833,7 @@ read-only; type the next prompt below it and send it with
   (setq-local header-line-format '(:eval (emagent--header-line)))
   (setq-local org-startup-folded 'showall)
   (add-hook 'completion-at-point-functions #'emagent-complete-command nil t)
+  (yank-media-handler "image/.*" #'emagent-clipboard-yank-media)
   (add-hook 'completion-at-point-functions #'emagent-complete-file nil t)
   (add-hook 'window-configuration-change-hook #'emagent--window-change nil t)
   (font-lock-add-keywords
@@ -2313,17 +2349,25 @@ returns them."
                    (run-at-time 0 nil #'emagent--pick-session view sessions))
      :on-error (lambda (err) (message "session/list: %s" (emagent--error-text err))))))
 
+(defun emagent--session-choice (info)
+  "Return (LABEL . INFO) for the listed SessionInfo INFO.
+The label leads with the title that the agent gave, and it always
+ends with the session id, so two choices never look or match the
+same.  Without a title, the id identifies the choice on its own."
+  (let* ((title (emagent-acp-json-value (plist-get info :title)))
+         (name (and (stringp title)
+                    (not (string-empty-p (emagent--one-line title)))
+                    (emagent--one-line title)))
+         (updated (emagent-acp-json-value (plist-get info :updatedAt)))
+         (parts (delq nil (list name
+                                (and (stringp updated) updated)
+                                (format "(%s)" (plist-get info :sessionId))))))
+    (cons (string-join parts "  ") info)))
+
 (defun emagent--pick-session (view sessions)
   "Ask for one of SESSIONS (SessionInfo plists) and open it for VIEW."
   (let* ((connection (emagent--view-connection view))
-         (choices (mapcar (lambda (info)
-                            (cons (format "%s  %s  (%s)"
-                                          (emagent--one-line (or (emagent-acp-json-value (plist-get info :title))
-                                                                 "untitled"))
-                                          (or (emagent-acp-json-value (plist-get info :updatedAt)) "")
-                                          (plist-get info :sessionId))
-                                  info))
-                          sessions))
+         (choices (mapcar #'emagent--session-choice sessions))
          (info (cdr (assoc (completing-read
                             "Session: "
                             (emagent--completion-table
@@ -2343,7 +2387,13 @@ returns them."
           (emagent-acp-agent-capability connection :sessionCapabilities :resume))
       (let* ((load (emagent-acp-agent-capability connection :loadSession))
              (new (emagent--make-view connection directory))
-             (attach (lambda (session) (emagent--attach new session))))
+             (title (emagent-acp-json-value (plist-get info :title)))
+             (attach (lambda (session)
+                       ;; The listing had a title that the agent may never
+                       ;; send again; keep it until an update replaces it.
+                       (when (and title (not (emagent-acp-session-title session)))
+                         (setf (emagent-acp-session-title session) title))
+                       (emagent--attach new session))))
         (funcall (if load #'emagent-acp-session-load #'emagent-acp-session-resume)
                  connection id directory
                  (if load :on-subscribe :on-success) attach
