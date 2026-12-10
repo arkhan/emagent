@@ -2,6 +2,13 @@
 
 Notable changes to ~emagent~ and ~emagent-acp-client~.
 
+* 2026-12-10
+
+- Delete a never-used session when its last chat buffer dies: a session that
+  carried a turn is never deleted, an agent without the advertised
+  ~sessionCapabilities.delete~ is tolerated, and the new
+  ~emagent-delete-empty-session~ (default t) turns it off.
+
 * 2026-12-08
 
 - Support =C-u= handoff in diff and transcript review buffers (=C-u C-c C-c=
