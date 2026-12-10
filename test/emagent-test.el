@@ -431,8 +431,8 @@
     (let ((emagent-title-width nil))
       (should (equal (emagent--truncate-title long) long)))))
 
-(ert-deftest emagent-switch-session-loads-and-labels ()
-  "The picker labels by title when given and loads the chosen id."
+(ert-deftest emagent-switch-session-prefix-loads-and-labels ()
+  "A prefix switch opens the chosen session and keeps the source."
   (emagent-test-with-chat chat
     (let (shown)
       (cl-letf (((symbol-function 'completing-read)
@@ -442,7 +442,8 @@
                  (lambda (buffer &rest _) (setq shown buffer))))
         (emagent-test--with-timer-queue
           (with-current-buffer (emagent--view-buffer (emagent-test-chat-view chat))
-            (emagent-switch-session))
+            (let ((current-prefix-arg '(4)))
+              (call-interactively #'emagent-switch-session)))
           (should (equal (plist-get (emagent-test-wire-last (emagent-test-chat-wire chat))
                                     :method)
                          "session/list"))
@@ -458,13 +459,14 @@
               (should (equal (plist-get params :cwd) dir)))
             (should (bufferp shown))
             (emagent-test--reply chat nil)
+            (should (buffer-live-p (emagent--view-buffer (emagent-test-chat-view chat))))
             (should (equal (emagent-acp-session-title
                             (gethash "old" (emagent-acp-connection-sessions
                                              (emagent-test-chat-connection chat))))
                            nil))))))))
 
-(ert-deftest emagent-switch-session-prefix-replaces-after-load ()
-  "A prefix switch closes the source only after the target loads."
+(ert-deftest emagent-switch-session-replaces-after-load ()
+  "A plain switch closes the source only after the target loads."
   (emagent-test-with-chat chat
     (let* ((view (emagent-test-chat-view chat))
            (source (emagent--view-buffer view))
@@ -477,7 +479,7 @@
                        (lambda (_prompt table &rest _)
                          (car (all-completions "" table)))))
               (emagent-test--with-timer-queue
-                (let ((current-prefix-arg '(4)))
+                (let ((current-prefix-arg nil))
                   (call-interactively #'emagent-switch-session))
                 (emagent-test--feed-list chat (list '(:sessionId "saved")))
                 (let ((session (gethash "saved" (emagent-acp-connection-sessions connection))))
@@ -489,8 +491,8 @@
           (when (buffer-live-p target)
             (kill-buffer target)))))))
 
-(ert-deftest emagent-switch-session-prefix-preserves-draft-on-resume ()
-  "A prefix switch can resume a session while preserving the source draft."
+(ert-deftest emagent-switch-session-preserves-draft-on-resume ()
+  "Resuming a session with a plain switch preserves the source draft."
   (let ((emagent-test--caps '(:sessionCapabilities (:list t :resume t))))
     (emagent-test-with-chat chat
       (let* ((view (emagent-test-chat-view chat))
@@ -504,7 +506,7 @@
                          (lambda (_prompt table &rest _)
                            (car (all-completions "" table)))))
                 (emagent-test--with-timer-queue
-                  (emagent-switch-session t)
+                  (emagent-switch-session)
                   (emagent-test--feed-list chat (list '(:sessionId "saved")))
                   (should (equal (plist-get (emagent-test-wire-last
                                              (emagent-test-chat-wire chat)) :method)
