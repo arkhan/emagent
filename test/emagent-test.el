@@ -159,6 +159,41 @@
                       '("/bin/bash" "-l" "-c" "cd /srv/app && grep -rn needle .") "/x")))
       (should (eq result t)))))
 
+(ert-deftest emagent-confirm-nested-questions-keep-their-answers ()
+  "Parallel questions: the outer one answered first still gets its own answer."
+  (emagent-test-with-chat chat
+    (emagent-test--prompt chat "x")
+    (let* ((session (emagent-test-chat-session chat))
+           (view (emagent-test-chat-view chat))
+           (pending (lambda () (emagent-acp-session-pending-permissions session)))
+           (answer (lambda (entry id)
+                     (emagent--answer session (plist-get entry :params) id)))
+           (inner 'none) (outer 'none))
+      (run-at-time 0.05 nil
+                   (lambda ()
+                     (with-current-buffer (emagent--view-buffer view)
+                       (setq inner (emagent-confirm-in-chat "B")))))
+      (run-at-time 0.15 nil (lambda () (funcall answer (car (last (funcall pending))) "allow")))
+      (run-at-time 0.25 nil (lambda () (funcall answer (car (funcall pending)) "reject")))
+      (setq outer (with-current-buffer (emagent--view-buffer view)
+                    (emagent-confirm-in-chat "A")))
+      (should (eq outer t))
+      (should (eq inner nil))
+      (should-not (funcall pending))
+      (should-not emagent--confirmations))))
+
+(ert-deftest emagent-confirm-left-without-an-answer-rejects-and-clears ()
+  "Leaving the recursive edit without answering rejects and removes the question."
+  (emagent-test-with-chat chat
+    (emagent-test--prompt chat "x")
+    (let ((session (emagent-test-chat-session chat))
+          (view (emagent-test-chat-view chat)))
+      (run-at-time 0.05 nil #'abort-recursive-edit)
+      (should-not (with-current-buffer (emagent--view-buffer view)
+                    (emagent-confirm-in-chat "A")))
+      (should-not (emagent-acp-session-pending-permissions session))
+      (should-not emagent--confirmations))))
+
 (ert-deftest emagent-control-sequences-neutralized ()
   "Escape sequences in agent text do not reach the buffer."
   (emagent-test-with-chat chat

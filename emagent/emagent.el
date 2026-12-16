@@ -1169,45 +1169,79 @@ else the first chat."
                       views)
             (car views)))))
 
+(defvar emagent--confirmations nil
+  "Open `emagent-confirm-in-chat' questions, innermost first.
+Each is (TAG ANSWER SESSION PARAMS): ANSWER is `pending', t or nil.")
+
+(defun emagent--confirm-arm (frame)
+  "Make y and n answer the confirmation FRAME while it is open."
+  (pcase-let ((`(,_tag ,_answer ,session ,params) frame)
+              (map (make-sparse-keymap)))
+    (define-key map "y" (lambda () (interactive) (emagent--answer session params "allow")))
+    (define-key map "n" (lambda () (interactive) (emagent--answer session params "reject")))
+    (set-transient-map map (lambda () (eq (cadr frame) 'pending)))
+    (message "emagent: y allows, n rejects")))
+
+(defun emagent--confirm-resume ()
+  "After a confirmation closes, give the outer one the turn.
+Parallel tool calls nest their questions.  An outer question answered
+while an inner one was open leaves its recursive edit now, from a timer,
+so that the inner caller can return first."
+  (when-let* ((top (car emagent--confirmations)))
+    (if (eq (cadr top) 'pending)
+        (emagent--confirm-arm top)
+      (run-at-time 0 nil
+                   (lambda ()
+                     (when (memq top emagent--confirmations)
+                       (throw (car top) nil)))))))
+
 (defun emagent-confirm-in-chat (prompt)
   "Ask PROMPT as a permission section in the chat; return non-nil to allow.
 The question appears in the Org buffer with [Allow] and [Reject]
 buttons, not in the echo area.  While it is open, y allows, n or
-\\[keyboard-quit] rejects, in any buffer.  Without a chat, ask in the
-minibuffer."
+\\[keyboard-quit] rejects.  Anything but an answer, such as leaving the
+recursive edit, rejects and removes the question.  Without a chat, ask
+in the minibuffer."
   (let* ((view (emagent--confirm-view))
          (session (and view (emagent--view-session view))))
     (if (not session)
         (yes-or-no-p (concat prompt " "))
-      (let* ((answer 'pending)
-             (params (list :toolCall (list :title prompt)
+      (let* ((params (list :toolCall (list :title prompt)
                            :options (vector (list :optionId "allow" :name "Allow"
                                                   :kind "allow_once")
                                             (list :optionId "reject" :name "Reject"
                                                   :kind "reject_once"))))
+             (frame (list (make-symbol "emagent-confirm") 'pending session params))
              (entry (list :params params))
-             (respond
-              (lambda (option-id)
-                (when (memq entry (emagent-acp-session-pending-permissions session))
-                  (setf (emagent-acp-session-pending-permissions session)
-                        (delq entry (emagent-acp-session-pending-permissions session)))
-                  (emagent-acp--notify session (list :type 'permission-done :params params))
-                  (setq answer (equal option-id "allow"))
-                  (when (> (recursion-depth) 0) (throw 'emagent-confirm nil)))))
-             (map (make-sparse-keymap)))
-        (setq entry (plist-put entry :respond respond))
+             (drop (lambda ()
+                     (when (memq entry (emagent-acp-session-pending-permissions session))
+                       (setf (emagent-acp-session-pending-permissions session)
+                             (delq entry (emagent-acp-session-pending-permissions session)))
+                       (emagent-acp--notify session
+                                            (list :type 'permission-done :params params))))))
+        (setq entry (plist-put entry :respond
+                               (lambda (option-id)
+                                 (when (memq entry (emagent-acp-session-pending-permissions session))
+                                   (funcall drop)
+                                   (setf (cadr frame) (equal option-id "allow"))
+                                   ;; only the innermost question may leave its recursive edit
+                                   (when (eq frame (car emagent--confirmations))
+                                     (throw (car frame) nil))))))
         (push entry (emagent-acp-session-pending-permissions session))
         (emagent-acp--notify session (list :type 'permission :params params))
         (display-buffer (emagent--view-buffer view))
-        (define-key map "y" (lambda () (interactive) (emagent--answer session params "allow")))
-        (define-key map "n" (lambda () (interactive) (emagent--answer session params "reject")))
-        (set-transient-map map (lambda () (eq answer 'pending)))
-        (message "emagent: y allows, n rejects")
-        (catch 'emagent-confirm
-          (condition-case nil
-              (recursive-edit)
-            (quit (emagent--answer session params "reject"))))
-        (eq answer t)))))
+        (push frame emagent--confirmations)
+        (unwind-protect
+            (progn
+              (emagent--confirm-arm frame)
+              (catch (car frame)
+                (condition-case nil
+                    (recursive-edit)
+                  (quit (emagent--answer session params "reject")))))
+          (setq emagent--confirmations (delq frame emagent--confirmations))
+          (funcall drop)
+          (emagent--confirm-resume))
+        (eq (cadr frame) t)))))
 
 (defun emagent--command-text (command)
   "Return the script of COMMAND when it is a shell -c call, else its words."
