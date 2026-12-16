@@ -107,6 +107,35 @@
                                         (search-forward "Thinking")
                                         (match-beginning 0))))))))
 
+(ert-deftest emagent-confirm-in-chat-answers-from-the-buffer ()
+  "A confirmation is an Org section; its button answers it, no minibuffer."
+  (dolist (case '(("allow" . t) ("reject" . nil)))
+    (emagent-test-with-chat chat
+      (emagent-test--prompt chat "x")
+      (let* ((session (emagent-test-chat-session chat))
+             (view (emagent-test-chat-view chat))
+             (result 'none))
+        (run-at-time
+         0.05 nil
+         (lambda ()
+           (emagent--render view t)
+           (with-current-buffer (emagent--view-buffer view)
+             (should (string-search "Permission: Run `ls' in /x" (buffer-string)))
+             (should (string-search "[Allow] [Reject]" (buffer-string))))
+           (emagent--answer session
+                            (plist-get (car (emagent-acp-session-pending-permissions session))
+                                       :params)
+                            (car case))))
+        (setq result (with-current-buffer (emagent--view-buffer view)
+                      (emagent-confirm-in-chat "Run `ls' in /x")))
+        (should (eq result (cdr case)))
+        (should-not (emagent-acp-session-pending-permissions session))
+        (emagent--render view t)
+        (with-current-buffer (emagent--view-buffer view)
+          (should (string-search (format "Permission: Run `ls' in /x → %s"
+                                         (capitalize (car case)))
+                                 (buffer-string))))))))
+
 (ert-deftest emagent-control-sequences-neutralized ()
   "Escape sequences in agent text do not reach the buffer."
   (emagent-test-with-chat chat

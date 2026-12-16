@@ -1154,6 +1154,76 @@ The output is the content, else the raw output, else nothing."
                                (emagent--one-line (plist-get entry :content))))
                      entries "")))
 
+;;;; Confirmations in the chat
+
+(defun emagent--confirm-view ()
+  "Return the chat view that shows a confirmation, or nil.
+That is the view of the current buffer, else a chat that is working,
+else the first chat."
+  (or emagent--buffer-view
+      (let ((views (emagent--all-views)))
+        (or (seq-find (lambda (view)
+                        (and (emagent--view-session view)
+                             (eq (emagent-acp-session-state (emagent--view-session view))
+                                 'prompting)))
+                      views)
+            (car views)))))
+
+(defun emagent-confirm-in-chat (prompt)
+  "Ask PROMPT as a permission section in the chat; return non-nil to allow.
+The question appears in the Org buffer with [Allow] and [Reject]
+buttons, not in the echo area.  While it is open, y allows, n or
+\\[keyboard-quit] rejects, in any buffer.  Without a chat, ask in the
+minibuffer."
+  (let* ((view (emagent--confirm-view))
+         (session (and view (emagent--view-session view))))
+    (if (not session)
+        (yes-or-no-p (concat prompt " "))
+      (let* ((answer 'pending)
+             (params (list :toolCall (list :title prompt)
+                           :options (vector (list :optionId "allow" :name "Allow"
+                                                  :kind "allow_once")
+                                            (list :optionId "reject" :name "Reject"
+                                                  :kind "reject_once"))))
+             (entry (list :params params))
+             (respond
+              (lambda (option-id)
+                (when (memq entry (emagent-acp-session-pending-permissions session))
+                  (setf (emagent-acp-session-pending-permissions session)
+                        (delq entry (emagent-acp-session-pending-permissions session)))
+                  (emagent-acp--notify session (list :type 'permission-done :params params))
+                  (setq answer (equal option-id "allow"))
+                  (when (> (recursion-depth) 0) (throw 'emagent-confirm nil)))))
+             (map (make-sparse-keymap)))
+        (setq entry (plist-put entry :respond respond))
+        (push entry (emagent-acp-session-pending-permissions session))
+        (emagent-acp--notify session (list :type 'permission :params params))
+        (display-buffer (emagent--view-buffer view))
+        (define-key map "y" (lambda () (interactive) (emagent--answer session params "allow")))
+        (define-key map "n" (lambda () (interactive) (emagent--answer session params "reject")))
+        (set-transient-map map (lambda () (eq answer 'pending)))
+        (message "emagent: confirm in the chat (y/n or the buttons)")
+        (catch 'emagent-confirm
+          (condition-case nil
+              (recursive-edit)
+            (quit (emagent--answer session params "reject"))))
+        (eq answer t)))))
+
+(defun emagent-confirm-terminal (command cwd)
+  "Confirm in the chat that the agent may run COMMAND in CWD.
+Set `emagent-acp-terminal-confirm-function' to it."
+  (emagent-confirm-in-chat
+   (format "Run `%s' in %s (outside the session roots)"
+           (mapconcat #'shell-quote-argument command " ") (abbreviate-file-name cwd))))
+
+(defun emagent-confirm-fs (operation path reason)
+  "Confirm in the chat that the agent may OPERATION on PATH for REASON.
+Set `emagent-acp-fs-confirm-function' to it."
+  (emagent-confirm-in-chat
+   (format "%s %s (%s)" (capitalize (format "%s" operation)) (abbreviate-file-name path)
+           (if (eq reason 'outside-roots) "outside the session roots"
+             "a file that controls execution"))))
+
 ;;;; Permissions
 
 (defun emagent-session-policy (session)
