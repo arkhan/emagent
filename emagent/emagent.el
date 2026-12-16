@@ -1103,6 +1103,21 @@ carry the property `emagent-icon' and this matcher colors them."
       (concat (string-trim-right (substring title 0 emagent-tool-title-width)) "…")
     title))
 
+(defun emagent--tool-title (tool)
+  "Return the heading text of TOOL.
+A title that is a bare tool name, as omp sends when it replays a
+session, gives way to the command of the raw input, when there is one."
+  (let ((title (or (emagent-acp-tool-call-title tool)
+                   (emagent-acp-tool-call-name tool)
+                   (emagent-acp-tool-call-kind tool)
+                   "tool"))
+        (input (emagent-acp-tool-call-raw-input tool)))
+    (if (and (not (string-match-p "[[:space:]]" title))
+             (listp input)
+             (stringp (plist-get input :command)))
+        (concat "$ " (plist-get input :command))
+      title)))
+
 (defun emagent--tool-text (view tool)
   "Return the Org section of TOOL in VIEW.
 The output is the content, else the raw output, else nothing."
@@ -1117,10 +1132,7 @@ The output is the content, else the raw output, else nothing."
                              (emagent-acp-tool-call-status tool))
               " "
               (emagent--cut-title
-               (emagent--one-line (or (emagent-acp-tool-call-title tool)
-                                      (emagent-acp-tool-call-name tool)
-                                      (emagent-acp-tool-call-kind tool)
-                                      "tool")))
+               (emagent--one-line (emagent--tool-title tool)))
               "\n")
       'emagent-role 'tool)
      (mapconcat (lambda (location) (emagent--location-text view location))

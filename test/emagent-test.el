@@ -129,6 +129,20 @@
           (emagent-test--render chat)
           (should (string-search (cdr case) (emagent-test--body chat))))))))
 
+(ert-deftest emagent-tool-heading-falls-back-to-command ()
+  "A tool titled only by its name shows its command; a real title wins."
+  (emagent-test-with-chat chat
+    (emagent-test--prompt chat "x")
+    (emagent-test--update chat :sessionUpdate "tool_call" :toolCallId "t1"
+                          :title "bash" :status "completed"
+                          :rawInput '(:command "ls -la\nwc -l"))
+    (emagent-test--update chat :sessionUpdate "tool_call" :toolCallId "t2"
+                          :title "Read file" :status "completed"
+                          :rawInput '(:command "cat x"))
+    (emagent-test--render chat)
+    (should (string-search "** ✓ $ ls -la wc -l\n" (emagent-test--body chat)))
+    (should (string-search "** ✓ Read file\n" (emagent-test--body chat)))))
+
 (ert-deftest emagent-tool-call-patched-in-place ()
   "A tool call is a folded section, patched in place by its updates."
   (emagent-test-with-chat chat
