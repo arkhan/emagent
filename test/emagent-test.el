@@ -150,7 +150,7 @@
     (emagent-test--say chat "Let me look.\n")
     (emagent-test--update chat :sessionUpdate "tool_call" :toolCallId "t1"
                           :title "Read file" :kind "read" :status "pending"
-                          :locations [(:path "/tmp/a.txt" :line 3)])
+                          :locations [(:path "/elsewhere/a.txt" :line 3)])
     (emagent-test--update chat :sessionUpdate "tool_call" :toolCallId "t2"
                           :title "Second" :status "pending")
     (emagent-test--render chat)
@@ -162,7 +162,7 @@
     (emagent-test--end-turn chat)
     (let ((body (emagent-test--body chat)))
       (should (string-search
-               "** ✓ Read file\n- [[file:/tmp/a.txt::3][/tmp/a.txt:3]]\n#+begin_example\nline1\n,* star\n#+end_example\n** ▸ Second\n* Assistant\nDone.\n"
+               "** ✓ Read file\n- [[file:/elsewhere/a.txt::3][/elsewhere/a.txt:3]]\n#+begin_example\nline1\n,* star\n#+end_example\n** ▸ Second\n* Assistant\nDone.\n"
                body))
       (should (= 1 (cl-count-if (lambda (l) (string-search "Read file" l))
                                 (split-string body "\n")))))
