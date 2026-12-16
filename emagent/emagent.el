@@ -1202,27 +1202,35 @@ minibuffer."
         (define-key map "y" (lambda () (interactive) (emagent--answer session params "allow")))
         (define-key map "n" (lambda () (interactive) (emagent--answer session params "reject")))
         (set-transient-map map (lambda () (eq answer 'pending)))
-        (message "emagent: confirm in the chat (y/n or the buttons)")
+        (message "emagent: y allows, n rejects")
         (catch 'emagent-confirm
           (condition-case nil
               (recursive-edit)
             (quit (emagent--answer session params "reject"))))
         (eq answer t)))))
 
+(defun emagent--command-text (command)
+  "Return the script of COMMAND when it is a shell -c call, else its words."
+  (emagent--cut-title
+   (emagent--one-line
+    (if (and (member "-c" command) (stringp (car (last command))))
+        (car (last command))
+      (mapconcat #'shell-quote-argument command " ")))))
+
 (defun emagent-confirm-terminal (command cwd)
   "Confirm in the chat that the agent may run COMMAND in CWD.
-Set `emagent-acp-terminal-confirm-function' to it."
+The question shows one line of the command, cut to
+`emagent-tool-title-width'.  Set `emagent-acp-terminal-confirm-function'
+to it."
   (emagent-confirm-in-chat
-   (format "Run `%s' in %s (outside the session roots)"
-           (mapconcat #'shell-quote-argument command " ") (abbreviate-file-name cwd))))
+   (format "Run `%s' in %s" (emagent--command-text command) (abbreviate-file-name cwd))))
 
 (defun emagent-confirm-fs (operation path reason)
   "Confirm in the chat that the agent may OPERATION on PATH for REASON.
 Set `emagent-acp-fs-confirm-function' to it."
   (emagent-confirm-in-chat
-   (format "%s %s (%s)" (capitalize (format "%s" operation)) (abbreviate-file-name path)
-           (if (eq reason 'outside-roots) "outside the session roots"
-             "a file that controls execution"))))
+   (format "%s %s%s" (capitalize (format "%s" operation)) (abbreviate-file-name path)
+           (if (eq reason 'outside-roots) "" " (a file that controls execution)"))))
 
 ;;;; Permissions
 
@@ -1885,13 +1893,14 @@ Repeat the command to move on to the next one."
 (defun emagent-return ()
   "Do what RET means at point.
 In the input it sends the prompt (see `emagent-send-on-return'), or
-does nothing when the input is blank.  On a tool call it visits the
-location; elsewhere it does what Org does."
+does nothing when the input is blank.  On a button it presses it.  On a
+tool call it visits the location; elsewhere it does what Org does."
   (interactive)
   (cond ((and emagent-send-on-return (emagent--in-input-p))
          ;; An empty input sends nothing: no minibuffer, no region.
          (unless (string-blank-p (emagent--input (emagent--view)))
            (emagent-send)))
+        ((button-at (point)) (push-button))
         ((emagent--in-tool-p) (emagent-visit-location))
         (t (call-interactively (lookup-key org-mode-map (kbd "RET"))))))
 

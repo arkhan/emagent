@@ -136,6 +136,29 @@
                                          (capitalize (car case)))
                                  (buffer-string))))))))
 
+(ert-deftest emagent-confirm-terminal-shows-one-line-and-ret-presses-the-button ()
+  "The question shows the -c script cut to one line; RET on [Allow] answers it."
+  (emagent-test-with-chat chat
+    (emagent-test--prompt chat "x")
+    (let* ((view (emagent-test-chat-view chat))
+           (emagent-tool-title-width 20)
+           (result 'none))
+      (run-at-time
+       0.05 nil
+       (lambda ()
+         (emagent--render view t)
+         (with-current-buffer (emagent--view-buffer view)
+           (should (string-search "Run `cd /srv/app && grep…' in /x" (buffer-string)))
+           (should-not (string-search "bash" (buffer-string)))
+           (goto-char (point-min))
+           (search-forward "[Allow]")
+           (backward-char 2)
+           (emagent-return))))
+      (setq result (with-current-buffer (emagent--view-buffer view)
+                     (emagent-confirm-terminal
+                      '("/bin/bash" "-l" "-c" "cd /srv/app && grep -rn needle .") "/x")))
+      (should (eq result t)))))
+
 (ert-deftest emagent-control-sequences-neutralized ()
   "Escape sequences in agent text do not reach the buffer."
   (emagent-test-with-chat chat
