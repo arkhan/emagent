@@ -63,6 +63,14 @@
   :type 'boolean
   :group 'emagent)
 
+(defcustom emagent-tool-title-width nil
+  "Maximum characters of a tool call heading.
+A longer title, such as a whole shell command, is cut and ends in an
+ellipsis; the unfolded section still shows the complete input.
+nil means never cut."
+  :type '(choice (const :tag "Never" nil) natnum)
+  :group 'emagent)
+
 (defcustom emagent-tool-output-lines 20
   "Lines of each tool output block to show before a \"show all\" button.
 nil means show everything."
@@ -1072,6 +1080,12 @@ carry the property `emagent-icon' and this matcher colors them."
       (goto-char (1+ found))
       t)))
 
+(defun emagent--cut-title (title)
+  "Return TITLE cut to `emagent-tool-title-width'."
+  (if (and emagent-tool-title-width (> (length title) emagent-tool-title-width))
+      (concat (string-trim-right (substring title 0 emagent-tool-title-width)) "…")
+    title))
+
 (defun emagent--tool-text (view tool)
   "Return the Org section of TOOL in VIEW.
 The output is the content, else the raw output, else nothing."
@@ -1085,10 +1099,11 @@ The output is the content, else the raw output, else nothing."
               (emagent--icon (emagent--tool-icon (emagent-acp-tool-call-status tool))
                              (emagent-acp-tool-call-status tool))
               " "
-              (emagent--one-line (or (emagent-acp-tool-call-title tool)
-                                     (emagent-acp-tool-call-name tool)
-                                     (emagent-acp-tool-call-kind tool)
-                                     "tool"))
+              (emagent--cut-title
+               (emagent--one-line (or (emagent-acp-tool-call-title tool)
+                                      (emagent-acp-tool-call-name tool)
+                                      (emagent-acp-tool-call-kind tool)
+                                      "tool")))
               "\n")
       'emagent-role 'tool)
      (mapconcat (lambda (location) (emagent--location-text view location))

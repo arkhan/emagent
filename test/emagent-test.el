@@ -98,6 +98,18 @@
 
 ;;;; Tool calls
 
+(ert-deftest emagent-tool-title-width-cuts-the-heading ()
+  "A long tool title is cut in the heading; nil leaves it whole."
+  (let ((title "cd /srv/app && grep -rn needle . | head -20"))
+    (dolist (case `((20 . "** ▸ cd /srv/app && grep…\n") (nil . ,(format "** ▸ %s\n" title))))
+      (let ((emagent-tool-title-width (car case)))
+        (emagent-test-with-chat chat
+          (emagent-test--prompt chat "x")
+          (emagent-test--update chat :sessionUpdate "tool_call" :toolCallId "t1"
+                                :title title :status "pending")
+          (emagent-test--render chat)
+          (should (string-search (cdr case) (emagent-test--body chat))))))))
+
 (ert-deftest emagent-tool-call-patched-in-place ()
   "A tool call is a folded section, patched in place by its updates."
   (emagent-test-with-chat chat
