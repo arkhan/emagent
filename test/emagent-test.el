@@ -88,6 +88,25 @@
       (search-forward "ponder")
       (should (invisible-p (point))))))
 
+(ert-deftest emagent-thought-hidden-and-toggled ()
+  "With `hide' the Thinking heading is invisible; the toggle shows it."
+  (let ((emagent-fold-thoughts 'hide))
+    (emagent-test-with-chat chat
+      (emagent-test--prompt chat "x")
+      (emagent-test--say chat "pondering\n" "agent_thought_chunk")
+      (emagent-test--say chat "answer\n")
+      (emagent-test--end-turn chat)
+      (with-current-buffer (emagent--view-buffer (emagent-test-chat-view chat))
+        (goto-char (point-min))
+        (search-forward "Thinking")
+        (should (invisible-p (match-beginning 0)))
+        (search-forward "answer")
+        (should-not (invisible-p (match-beginning 0)))
+        (emagent-toggle-thoughts)
+        (should-not (invisible-p (progn (goto-char (point-min))
+                                        (search-forward "Thinking")
+                                        (match-beginning 0))))))))
+
 (ert-deftest emagent-control-sequences-neutralized ()
   "Escape sequences in agent text do not reach the buffer."
   (emagent-test-with-chat chat

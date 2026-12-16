@@ -59,8 +59,13 @@
   :group 'emagent)
 
 (defcustom emagent-fold-thoughts t
-  "Non-nil means thought sections are folded when they end."
-  :type 'boolean
+  "How a thought section looks once it ends.
+Non-nil folds it under its \"Thinking\" heading.  `hide' also hides the
+heading, so only tool calls and answers stay visible; the text stays in
+the buffer and \\[emagent-toggle-thoughts] shows it again."
+  :type '(choice (const :tag "Show" nil)
+                 (const :tag "Fold" t)
+                 (const :tag "Hide" hide))
   :group 'emagent)
 
 (defcustom emagent-tool-title-width nil
@@ -773,6 +778,10 @@ fence, heading or drawer) waits for its line end."
     (when-let* ((start (emagent--view-thought view)))
       (when emagent-fold-thoughts
         (emagent--fold start (emagent--view-output view) t))
+      (when (eq emagent-fold-thoughts 'hide)
+        (add-to-invisibility-spec 'emagent-thought)
+        (put-text-property start (emagent--view-output view)
+                           'invisible 'emagent-thought))
       (set-marker start nil)
       (setf (emagent--view-thought view) nil))
     (setf (emagent--view-role view) nil
@@ -839,6 +848,14 @@ When no window shows the chat, say in the echo area that it ended."
   (insert (propertize (concat ": " (emagent--one-line text) "\n") 'face 'shadow)))
 
 ;;;; Sections
+
+(defun emagent-toggle-thoughts ()
+  "Show or hide the thoughts hidden by `emagent-fold-thoughts'."
+  (interactive)
+  (if (memq 'emagent-thought buffer-invisibility-spec)
+      (remove-from-invisibility-spec 'emagent-thought)
+    (add-to-invisibility-spec 'emagent-thought))
+  (force-window-update (current-buffer)))
 
 (defun emagent--fold (start end fold)
   "FOLD (or unfold) the body of the section between START and END."
