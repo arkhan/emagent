@@ -552,6 +552,27 @@
                                     :title "one\ntwo\n* three"))
                    "one two * three  (s5)"))))
 
+(ert-deftest emagent-session-annotate-moves-date-and-id-to-the-annotation ()
+  "With `emagent-session-annotate' the label is the title; the id stays hidden."
+  (let* ((emagent-session-annotate t)
+         (info '(:sessionId "s1" :title "Fix the bug" :updatedAt "2025-01-02T03:04:05Z"))
+         (label (car (emagent--session-choice info)))
+         (shown (replace-regexp-in-string
+                 "" "" (apply #'concat
+                              (let (parts (i 0))
+                                (while (< i (length label))
+                                  (unless (get-text-property i 'invisible label)
+                                    (push (string (aref label i)) parts))
+                                  (setq i (1+ i)))
+                                (nreverse parts))))))
+    (should (equal shown "Fix the bug"))
+    (should (string-search "(s1)" label))
+    (should-not (equal label (car (emagent--session-choice
+                                   '(:sessionId "s2" :title "Fix the bug")))))
+    (should (equal (car (emagent--session-choice '(:sessionId "s3")))
+                   "untitled  (s3)"))
+    (should (string-match-p "s1\\'" (emagent--session-annotation info)))))
+
 (ert-deftest emagent-header-truncates-long-title ()
   "The header line cuts a long title to `emagent-title-width'."
   (let ((emagent-title-width 48)

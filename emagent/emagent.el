@@ -2521,20 +2521,44 @@ the current window before closing the source chat."
                    (run-at-time 0 nil #'emagent--pick-session view sessions window))
      :on-error (lambda (err) (message "session/list: %s" (emagent--error-text err))))))
 
+(defcustom emagent-session-annotate nil
+  "Non-nil lists sessions by title, with date and id as an annotation.
+The picker then shows the title alone; the date and the id sit in
+the annotation column, where Marginalia aligns them.  The id stays in
+the candidate, hidden, so equal titles remain distinct and the id still
+matches what you type.  Nil keeps one line of title, date and id."
+  :type 'boolean
+  :group 'emagent)
+
 (defun emagent--session-choice (info)
   "Return (LABEL . INFO) for the listed SessionInfo INFO.
 The label leads with the title that the agent gave, and it always
 ends with the session id, so two choices never look or match the
-same.  Without a title, the id identifies the choice on its own."
+same.  Without a title, the id identifies the choice on its own.
+With `emagent-session-annotate' the date moves to the annotation and
+the id is hidden."
   (let* ((title (emagent-acp-json-value (plist-get info :title)))
          (name (and (stringp title)
                     (not (string-empty-p (emagent--one-line title)))
                     (emagent--one-line title)))
          (updated (emagent-acp-json-value (plist-get info :updatedAt)))
-         (parts (delq nil (list name
-                                (and (stringp updated) updated)
-                                (format "(%s)" (plist-get info :sessionId))))))
-    (cons (string-join parts "  ") info)))
+         (id (format "(%s)" (plist-get info :sessionId))))
+    (cons (if emagent-session-annotate
+              (concat (or name "untitled") (propertize (concat "  " id) 'invisible t))
+            (string-join (delq nil (list name (and (stringp updated) updated) id)) "  "))
+          info)))
+
+(defun emagent--session-annotation (info)
+  "Return the annotation of the listed SessionInfo INFO: local date and id.
+It is aligned to the right edge of the window."
+  (let* ((updated (emagent-acp-json-value (plist-get info :updatedAt)))
+         (time (and (stringp updated)
+                    (condition-case nil
+                        (format-time-string "%F %R" (date-to-time updated))
+                      (error updated))))
+         (text (concat (and time (concat time "  ")) (plist-get info :sessionId))))
+    (concat (propertize " " 'display `(space :align-to (- right ,(1+ (string-width text)))))
+            (propertize text 'face 'completions-annotations))))
 
 (defun emagent--replace-session-view (view target window)
   "Show TARGET in WINDOW if it still shows VIEW, then retire VIEW if safe."
@@ -2563,6 +2587,10 @@ With WINDOW, replace VIEW there when the selected session is ready."
                             "Session: "
                             (emagent--completion-table
                              (mapcar #'car choices) :category 'emagent-session
+                             :annotate (and emagent-session-annotate
+                                            (lambda (name)
+                                              (emagent--session-annotation
+                                               (cdr (assoc name choices)))))
                              :group (lambda (name)
                                       (abbreviate-file-name
                                        (or (plist-get (cdr (assoc name choices)) :cwd)
